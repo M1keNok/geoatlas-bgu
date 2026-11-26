@@ -211,12 +211,32 @@
   flex-wrap: wrap;
 }
 
+.explore-title-wrap {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.explore-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.explore-action-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
 .explore-info-strip {
-  padding: 8px 12px;
+  padding: 9px 12px;
   border-radius: var(--radius-sm);
   background: rgba(16, 185, 129, 0.12);
   border: 1px solid rgba(16, 185, 129, 0.3);
   font-size: 13px;
+  line-height: 1.35;
   color: #ecfdf5;
 }
 
@@ -224,22 +244,27 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .explore-search-input {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-main);
-  font-size: 13.5px;
+  font-size: 15px;
 }
 
 .explore-zones-btn {
   flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  font-weight: 600;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
 }
@@ -253,95 +278,43 @@
 .explore-orogeny-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+.explore-orogeny-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .orogeny-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   flex-shrink: 0;
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 36px;
+  padding: 0 13px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .orogeny-pill.is-active {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   border-color: var(--border-strong);
   color: var(--text-main);
 }
 
 .orogeny-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   flex-shrink: 0;
-}
-
-.explore-chips {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 6px;
-  max-height: 154px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.cluster-chip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  text-align: left;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.cluster-chip-main {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
-}
-
-.cluster-chip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cluster-chip-sub {
-  font-size: 11px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.cluster-chip.is-selected {
-  background: var(--accent-soft);
-  border-color: rgba(16, 185, 129, 0.5);
-  color: #34d399;
-}
-
-.explore-empty {
-  grid-column: 1 / -1;
-  padding: 12px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-muted);
 }
 
 /* Quiz 4-Option Bar */
@@ -616,14 +589,34 @@
     padding: 5px 10px;
     text-align: center;
   }
+  .btn-hud-search {
+    width: 42px;
+    min-width: 42px;
+    min-height: 40px;
+  }
   .explore-bar {
-    bottom: calc(6px + var(--safe-bottom));
-    left: 6px;
-    right: 6px;
-    padding: 8px 10px;
-    gap: 6px;
-    max-height: 44dvh;
-    overflow-y: auto;
+    bottom: calc(8px + var(--safe-bottom));
+    left: 8px;
+    right: 8px;
+    padding: 12px;
+    gap: 10px;
+    max-height: none;
+  }
+  .explore-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .explore-actions {
+    width: 100%;
+  }
+  .explore-action-btn {
+    flex: 1;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .explore-zones-btn {
+    flex: 1 1 160px;
   }
   #exploreSubtitle {
     display: none;

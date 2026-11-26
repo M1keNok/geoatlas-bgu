@@ -392,7 +392,7 @@
       const byId = (id) => document.getElementById(id);
       byId('exploreSearchInput')?.addEventListener('input', (e) => {
         this.searchQuery = e.target.value.trim().toLowerCase();
-        this.render({ fit: false });
+        this.render({ fit: true });
       });
       byId('btnExploreZonesToggle')?.addEventListener('click', () => {
         this.showZones = !this.showZones;
@@ -405,12 +405,6 @@
         this.orogenyFilter = btn.getAttribute('data-orogeny') || 'all';
         GeoAtlas.TelegramBridge?.hapticSelection();
         this.render({ fit: true });
-      });
-      byId('exploreChips')?.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-chip-id]');
-        if (!btn) return;
-        const found = this.items.find((x) => x.id === btn.getAttribute('data-chip-id'));
-        if (found) this._selectItem(found, true);
       });
     },
 
@@ -439,11 +433,9 @@
       if (input) input.value = '';
       const mod = GeoAtlas.LearningEngine.modules.find((m) => m.id === moduleId);
       const deck = mod && submoduleId ? mod.decks.find((d) => d.id === submoduleId) : null;
-      const sectionTitle = (deck && deck.title) || (mod && mod.shortTitle) || 'Раздел карты';
-      const titleEl = document.getElementById('exploreTitle');
-      if (titleEl) titleEl.textContent = `${sectionTitle} · ${items.length} объектов`;
+      this._baseTitle = (deck && deck.title) || (mod && mod.shortTitle) || 'Раздел карты';
       const startBtn = document.getElementById('btnExploreStartRecall');
-      if (startBtn) startBtn.textContent = hasReturnIndex ? 'Вернуться к проверке →' : 'Перейти к запоминанию →';
+      if (startBtn) startBtn.textContent = hasReturnIndex ? 'Вернуться к проверке →' : 'К проверке →';
 
       const isMtn = submoduleId === 'm2_mountains';
       document.getElementById('btnExploreZonesToggle')?.classList.toggle('hidden', !isMtn);
@@ -478,9 +470,14 @@
       });
     },
 
-    _renderInfoStrip(it) {
+    _renderInfoStrip(it, count = 0) {
       const infoEl = document.getElementById('exploreInfoStrip');
       if (!infoEl) return;
+      if (count === 0) {
+        infoEl.innerHTML = 'Ничего не найдено';
+        infoEl.classList.remove('hidden');
+        return;
+      }
       if (!it) { infoEl.classList.add('hidden'); return; }
       const typeLbl = it.categoryLabel || GeoAtlas.LearningEngine.getCategoryLabel(it);
       const zone = this.submoduleId === 'm2_mountains' ? this._getZoneMeta(it.orogeny) : null;
@@ -512,9 +509,11 @@
       }
 
       const list = this._filtered();
+      const titleEl = document.getElementById('exploreTitle');
+      if (titleEl) titleEl.textContent = `${this._baseTitle || 'Обзор'} · ${list.length}`;
       if (!list.some((x) => x.id === this.selectedId)) this.selectedId = list[0]?.id || null;
       const selItem = list.find((x) => x.id === this.selectedId) || null;
-      this._renderInfoStrip(selItem);
+      this._renderInfoStrip(selItem, list.length);
 
       if (isMtn && this.showZones) {
         GeoAtlas.MapEngine.drawOrogenyZones(this.orogenyFilter === 'all' ? null : this.orogenyFilter);
@@ -530,21 +529,6 @@
         onClick: (clicked) => this._selectItem(clicked, true)
       });
       if (fit) GeoAtlas.MapEngine.fitBatch(list, 4);
-
-      const chipsEl = document.getElementById('exploreChips');
-      if (chipsEl) {
-        const engine = GeoAtlas.LearningEngine;
-        chipsEl.innerHTML = list.length
-          ? list.map((it) => {
-              const zone = isMtn ? this._getZoneMeta(it.orogeny) : null;
-              const st = engine.getState(it.id);
-              const mark = engine.isMastered(st) ? '✓' : (st.reps || 0) > 0 ? '🔁' : '';
-              const sub = zone ? zone.label : (it.region || it.categoryLabel || '');
-              const dot = zone ? `<span class="orogeny-dot" style="background:${zone.color}"></span>` : '';
-              return `<button class="cluster-chip ${it.id === this.selectedId ? 'is-selected' : ''}" data-chip-id="${it.id}" type="button"><span class="cluster-chip-main">${dot}<span class="cluster-chip-name">${it.isCoreLandmark ? '⭐ ' : ''}${it.name}</span></span><span class="cluster-chip-sub">${mark ? `${mark} ` : ''}${sub}</span></button>`;
-            }).join('')
-          : '<div class="explore-empty">Ничего не найдено</div>';
-      }
     }
   };
 
