@@ -213,7 +213,7 @@
 
 .explore-title-wrap {
   min-width: 0;
-  flex: 1 1 200px;
+  flex: 1 1 auto;
 }
 
 .explore-actions {
@@ -278,29 +278,24 @@
 .explore-orogeny-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
   padding: 2px 0;
-}
-
-.explore-orogeny-bar::-webkit-scrollbar {
-  display: none;
 }
 
 .orogeny-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex-shrink: 0;
-  min-height: 36px;
-  padding: 0 13px;
+  min-height: 34px;
+  padding: 0 11px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -606,6 +601,9 @@
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+  }
+  .explore-title-wrap {
+    flex: 0 0 auto;
   }
   .explore-actions {
     width: 100%;

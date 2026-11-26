@@ -435,7 +435,7 @@
       const deck = mod && submoduleId ? mod.decks.find((d) => d.id === submoduleId) : null;
       this._baseTitle = (deck && deck.title) || (mod && mod.shortTitle) || 'Раздел карты';
       const startBtn = document.getElementById('btnExploreStartRecall');
-      if (startBtn) startBtn.textContent = hasReturnIndex ? 'Вернуться к проверке →' : 'К проверке →';
+      if (startBtn) startBtn.textContent = 'К проверке →';
 
       const isMtn = submoduleId === 'm2_mountains';
       document.getElementById('btnExploreZonesToggle')?.classList.toggle('hidden', !isMtn);
