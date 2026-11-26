@@ -51,6 +51,7 @@
     vectorLayer: null,
     graticuleLayer: null,
     specialGroup: null,
+    orogenyGroup: null,
     poolGroup: null,
     atlasGroup: null,
     trainerGroup: null,
@@ -83,6 +84,7 @@
 
       this.canvasRenderer = L.canvas({ padding: 0.45 });
       this.specialGroup = L.layerGroup().addTo(this.map);
+      this.orogenyGroup = L.layerGroup().addTo(this.map);
       this.poolGroup = L.layerGroup().addTo(this.map);
       this.atlasGroup = L.layerGroup().addTo(this.map);
       this.trainerGroup = L.layerGroup().addTo(this.map);
@@ -183,6 +185,10 @@
     clearTrainer() {
       if (this.trainerGroup) this.trainerGroup.clearLayers();
       if (this.attemptsGroup) this.attemptsGroup.clearLayers();
+    },
+
+    clearOrogenyZones() {
+      if (this.orogenyGroup) this.orogenyGroup.clearLayers();
     },
 
     clearPool() {
@@ -416,16 +422,43 @@
       const showLabels = !!opts.showLabels && items.length <= 75;
       const hoverLabel = !!opts.hoverLabel;
       const onClick = opts.onClick || null;
+      const getColor = typeof opts.getColor === 'function' ? opts.getColor : null;
 
       items.forEach((it) => {
         if (!it || GeoAtlas.GeoMath.isOralTheoryItem(it)) return;
         const isSel = it.id === selectedId;
         this.drawItemShape(this.poolGroup, it, {
+          color: getColor ? getColor(it) : null,
           subtle: !isSel,
           highlight: isSel,
           showLabel: showLabels || isSel,
           hoverLabel: !showLabels && hoverLabel,
           onClick
+        });
+      });
+    },
+
+    drawOrogenyZones(activeEpochs = null) {
+      if (!this.orogenyGroup || typeof global.L === 'undefined') return;
+      this.orogenyGroup.clearLayers();
+      const zones = Array.isArray(global.GEO_OROGENY_ZONES) ? global.GEO_OROGENY_ZONES : [];
+      if (!zones.length) return;
+      const L = global.L;
+      const activeSet = Array.isArray(activeEpochs) ? new Set(activeEpochs) : activeEpochs ? new Set([activeEpochs]) : null;
+      zones.forEach((z) => {
+        if (activeSet && !activeSet.has(z.id)) return;
+        const isSingle = activeSet && activeSet.size === 1;
+        (z.polygons || []).forEach((poly) => {
+          L.polygon(poly, {
+            color: z.color,
+            weight: isSingle ? 2 : 1.3,
+            opacity: isSingle ? 0.85 : 0.65,
+            fillColor: z.color,
+            fillOpacity: isSingle ? 0.28 : 0.19,
+            dashArray: isSingle ? null : '4 3',
+            interactive: false,
+            renderer: this.canvasRenderer
+          }).addTo(this.orogenyGroup);
         });
       });
     },

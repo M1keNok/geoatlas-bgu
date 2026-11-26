@@ -335,6 +335,7 @@
         this._bindMapControls();
         GeoAtlas.UIHub.init();
         GeoAtlas.UITrainer.init();
+        GeoAtlas.UIExplore.init();
         GeoAtlas.UIAtlas.init();
         GeoAtlas.UICheatsheet.init();
         GeoAtlas.UITutorial.init();
@@ -377,7 +378,178 @@
     }
   };
 
+  const UIExplore = {
+    active: false,
+    items: [],
+    moduleId: null,
+    submoduleId: null,
+    selectedId: null,
+    searchQuery: '',
+    orogenyFilter: 'all',
+    showZones: false,
+
+    init() {
+      const byId = (id) => document.getElementById(id);
+      byId('exploreSearchInput')?.addEventListener('input', (e) => {
+        this.searchQuery = e.target.value.trim().toLowerCase();
+        this.render({ fit: false });
+      });
+      byId('btnExploreZonesToggle')?.addEventListener('click', () => {
+        this.showZones = !this.showZones;
+        GeoAtlas.TelegramBridge?.hapticSelection();
+        this.render({ fit: false });
+      });
+      byId('exploreOrogenyBar')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-orogeny]');
+        if (!btn) return;
+        this.orogenyFilter = btn.getAttribute('data-orogeny') || 'all';
+        GeoAtlas.TelegramBridge?.hapticSelection();
+        this.render({ fit: true });
+      });
+      byId('exploreChips')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-chip-id]');
+        if (!btn) return;
+        const found = this.items.find((x) => x.id === btn.getAttribute('data-chip-id'));
+        if (found) this._selectItem(found, true);
+      });
+    },
+
+    _getZoneMeta(id) {
+      return (Array.isArray(global.GEO_OROGENY_ZONES) ? global.GEO_OROGENY_ZONES : []).find((z) => z.id === id) || null;
+    },
+
+    _selectItem(it, fit = true) {
+      this.selectedId = it.id;
+      GeoAtlas.TelegramBridge?.hapticSelection();
+      if (fit) GeoAtlas.MapEngine.fitItem(it, 5);
+      this.render({ fit: false });
+    },
+
+    open({ items = [], moduleId = null, submoduleId = null, hasReturnIndex = false } = {}) {
+      this.active = true;
+      this.items = items;
+      this.moduleId = moduleId;
+      this.submoduleId = submoduleId;
+      this.searchQuery = '';
+      this.orogenyFilter = 'all';
+      this.showZones = false;
+      this.selectedId = items[0]?.id || null;
+
+      const input = document.getElementById('exploreSearchInput');
+      if (input) input.value = '';
+      const mod = GeoAtlas.LearningEngine.modules.find((m) => m.id === moduleId);
+      const deck = mod && submoduleId ? mod.decks.find((d) => d.id === submoduleId) : null;
+      const sectionTitle = (deck && deck.title) || (mod && mod.shortTitle) || 'Раздел карты';
+      const titleEl = document.getElementById('exploreTitle');
+      if (titleEl) titleEl.textContent = `${sectionTitle} · ${items.length} объектов`;
+      const startBtn = document.getElementById('btnExploreStartRecall');
+      if (startBtn) startBtn.textContent = hasReturnIndex ? 'Вернуться к проверке →' : 'Перейти к запоминанию →';
+
+      const isMtn = submoduleId === 'm2_mountains';
+      document.getElementById('btnExploreZonesToggle')?.classList.toggle('hidden', !isMtn);
+      document.getElementById('exploreOrogenyBar')?.classList.toggle('hidden', !isMtn);
+
+      GeoAtlas.MapEngine.setMapClickHandler(null);
+      this.render({ fit: true });
+      const bar = document.getElementById('exploreBar');
+      if (bar) {
+        bar.classList.remove('hidden');
+        GeoAtlas.MotionFX?.reveal(bar);
+      }
+    },
+
+    close() {
+      this.active = false;
+      this.showZones = false;
+      document.getElementById('exploreBar')?.classList.add('hidden');
+      GeoAtlas.MapEngine.clearOrogenyZones();
+    },
+
+    _filtered() {
+      const isMtn = this.submoduleId === 'm2_mountains';
+      return this.items.filter((it) => {
+        if (isMtn && this.orogenyFilter !== 'all' && it.orogeny !== this.orogenyFilter) return false;
+        if (this.searchQuery) {
+          const hay = [it.name, ...(it.aliases || []), it.region, it.continent, it.locationDesc, it.categoryRu, it.peakName, it.constituentIslands]
+            .filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(this.searchQuery)) return false;
+        }
+        return true;
+      });
+    },
+
+    _renderInfoStrip(it) {
+      const infoEl = document.getElementById('exploreInfoStrip');
+      if (!infoEl) return;
+      if (!it) { infoEl.classList.add('hidden'); return; }
+      const typeLbl = it.categoryLabel || GeoAtlas.LearningEngine.getCategoryLabel(it);
+      const zone = this.submoduleId === 'm2_mountains' ? this._getZoneMeta(it.orogeny) : null;
+      const peakStr = it.heightM ? `${it.heightM} м${it.peakName && it.peakName !== '-' ? ` (${it.peakName})` : ''}` : '';
+      const detail = [zone?.fullLabel, it.region || it.continent, peakStr, it.ocean || it.basin, it.description].filter(Boolean).join(' · ');
+      infoEl.innerHTML = `<span class="badge badge-type-prominent">${typeLbl}</span> <strong>${it.name}</strong>${detail ? ` — ${detail}` : ''}`;
+      infoEl.classList.remove('hidden');
+    },
+
+    render({ fit = false } = {}) {
+      if (!this.active) return;
+      const isMtn = this.submoduleId === 'm2_mountains';
+      const zonesBtn = document.getElementById('btnExploreZonesToggle');
+      if (zonesBtn) {
+        zonesBtn.classList.toggle('is-active', this.showZones);
+        zonesBtn.setAttribute('aria-pressed', this.showZones ? 'true' : 'false');
+        zonesBtn.textContent = this.showZones ? '🗺 Зоны: ВКЛ' : '🗺 Зоны на карте';
+      }
+
+      const orogenyBar = document.getElementById('exploreOrogenyBar');
+      if (orogenyBar && isMtn) {
+        const zones = Array.isArray(global.GEO_OROGENY_ZONES) ? global.GEO_OROGENY_ZONES : [];
+        const pills = [`<button class="orogeny-pill ${this.orogenyFilter === 'all' ? 'is-active' : ''}" data-orogeny="all" type="button">Все (${this.items.length})</button>`];
+        zones.forEach((z) => {
+          const cnt = this.items.filter((i) => i.orogeny === z.id).length;
+          pills.push(`<button class="orogeny-pill ${this.orogenyFilter === z.id ? 'is-active' : ''}" data-orogeny="${z.id}" type="button"><span class="orogeny-dot" style="background:${z.color}"></span>${z.label} (${cnt})</button>`);
+        });
+        orogenyBar.innerHTML = pills.join('');
+      }
+
+      const list = this._filtered();
+      if (!list.some((x) => x.id === this.selectedId)) this.selectedId = list[0]?.id || null;
+      const selItem = list.find((x) => x.id === this.selectedId) || null;
+      this._renderInfoStrip(selItem);
+
+      if (isMtn && this.showZones) {
+        GeoAtlas.MapEngine.drawOrogenyZones(this.orogenyFilter === 'all' ? null : this.orogenyFilter);
+      } else {
+        GeoAtlas.MapEngine.clearOrogenyZones();
+      }
+
+      GeoAtlas.MapEngine.drawPoolShapes(list, {
+        selectedId: this.selectedId,
+        showLabels: true,
+        hoverLabel: true,
+        getColor: isMtn ? (it) => this._getZoneMeta(it.orogeny)?.color || '#f59e0b' : null,
+        onClick: (clicked) => this._selectItem(clicked, true)
+      });
+      if (fit) GeoAtlas.MapEngine.fitBatch(list, 4);
+
+      const chipsEl = document.getElementById('exploreChips');
+      if (chipsEl) {
+        const engine = GeoAtlas.LearningEngine;
+        chipsEl.innerHTML = list.length
+          ? list.map((it) => {
+              const zone = isMtn ? this._getZoneMeta(it.orogeny) : null;
+              const st = engine.getState(it.id);
+              const mark = engine.isMastered(st) ? '✓' : (st.reps || 0) > 0 ? '🔁' : '';
+              const sub = zone ? zone.label : (it.region || it.categoryLabel || '');
+              const dot = zone ? `<span class="orogeny-dot" style="background:${zone.color}"></span>` : '';
+              return `<button class="cluster-chip ${it.id === this.selectedId ? 'is-selected' : ''}" data-chip-id="${it.id}" type="button"><span class="cluster-chip-main">${dot}<span class="cluster-chip-name">${it.isCoreLandmark ? '⭐ ' : ''}${it.name}</span></span><span class="cluster-chip-sub">${mark ? `${mark} ` : ''}${sub}</span></button>`;
+            }).join('')
+          : '<div class="explore-empty">Ничего не найдено</div>';
+      }
+    }
+  };
+
   GeoAtlas.UIAtlas = UIAtlas;
+  GeoAtlas.UIExplore = UIExplore;
   GeoAtlas.UICheatsheet = UICheatsheet;
   GeoAtlas.UITutorial = UITutorial;
   GeoAtlas.App = App;

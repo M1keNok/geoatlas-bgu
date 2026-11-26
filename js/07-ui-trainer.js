@@ -168,7 +168,7 @@
     },
 
     _hideAllSubBars() {
-      document.getElementById('exploreBar')?.classList.add('hidden');
+      GeoAtlas.UIExplore?.close();
       document.getElementById('compassBanner')?.classList.add('hidden');
     },
 
@@ -176,57 +176,13 @@
       this.inExploreStage = true;
       this._hideAllSubBars();
       document.getElementById('trainerHud')?.classList.add('hidden');
-
-      const bar = document.getElementById('exploreBar');
-      const chipsEl = document.getElementById('exploreChips');
-      const infoEl = document.getElementById('exploreInfoStrip');
-      const titleEl = document.getElementById('exploreTitle');
-      if (!bar || !chipsEl) return;
-      const mod = GeoAtlas.LearningEngine.modules.find((m) => m.id === this.moduleId);
-      const deck = mod && this.submoduleId ? mod.decks.find((d) => d.id === this.submoduleId) : null;
-      const sectionTitle = (deck && deck.title) || (mod && mod.shortTitle) || 'Раздел карты';
       const inspectList = this.pool.length ? this.pool : this.queue;
-      if (titleEl) titleEl.textContent = `${sectionTitle} · ${inspectList.length} объектов`;
-      const startBtn = document.getElementById('btnExploreStartRecall');
-      if (startBtn) startBtn.textContent = typeof this._exploreReturnIndex === 'number' ? 'Вернуться к проверке →' : 'Перейти к запоминанию →';
-      let selectedId = inspectList[0]?.id || null;
-      const showInspectInfo = (it) => {
-        if (!infoEl || !it) return;
-        const typeLbl = it.categoryLabel || GeoAtlas.LearningEngine.getCategoryLabel(it);
-        const detail = [it.region || it.continent, it.ocean || it.basin, it.foldingAge, it.seaType, it.currentType, it.origin, it.description].filter(Boolean).join(' · ');
-        infoEl.innerHTML = `<span class="badge badge-type-prominent">${typeLbl}</span> <strong>${it.name}</strong>${detail ? ` — ${detail}` : ''}`;
-        infoEl.classList.remove('hidden');
-      };
-      const renderExplore = () => {
-        GeoAtlas.MapEngine.drawPoolShapes(inspectList, {
-          selectedId, showLabels: true, hoverLabel: true,
-          onClick: (clicked) => {
-            selectedId = clicked.id; GeoAtlas.TelegramBridge?.hapticSelection();
-            GeoAtlas.MapEngine.fitItem(clicked, 5); showInspectInfo(clicked); renderExplore();
-          }
-        });
-        chipsEl.innerHTML = inspectList.map((it) => `<button class="cluster-chip ${it.id === selectedId ? 'is-selected' : ''}" data-chip-id="${it.id}" type="button">${it.isCoreLandmark ? '⭐ ' : ''}${it.name}</button>`).join('');
-      };
-
-      chipsEl.onclick = (e) => {
-        const btn = e.target.closest('[data-chip-id]');
-        if (!btn) return;
-        const found = inspectList.find((x) => x.id === btn.getAttribute('data-chip-id'));
-        if (found) {
-          selectedId = found.id;
-          GeoAtlas.TelegramBridge?.hapticSelection();
-          GeoAtlas.MapEngine.fitItem(found, 5);
-          showInspectInfo(found);
-          renderExplore();
-        }
-      };
-
-      GeoAtlas.MapEngine.setMapClickHandler(null);
-      if (inspectList[0]) showInspectInfo(inspectList[0]);
-      renderExplore();
-      GeoAtlas.MapEngine.fitBatch(inspectList, 4);
-      bar.classList.remove('hidden');
-      GeoAtlas.MotionFX?.reveal(bar);
+      GeoAtlas.UIExplore?.open({
+        items: inspectList,
+        moduleId: this.moduleId,
+        submoduleId: this.submoduleId,
+        hasReturnIndex: typeof this._exploreReturnIndex === 'number'
+      });
     },
 
     _startRecallFromExplore() {
@@ -236,7 +192,7 @@
       GeoAtlas.TelegramBridge?.hapticImpact('light');
       this.currentIndex = typeof this._exploreReturnIndex === 'number' ? this._exploreReturnIndex : 0;
       this._exploreReturnIndex = null;
-      document.getElementById('exploreBar')?.classList.add('hidden');
+      GeoAtlas.UIExplore?.close();
       this._drawClickablePoolSilhouettes();
       this._presentItem(this.queue[this.currentIndex]);
       if (showTutorial) GeoAtlas.UITutorial?.open(document.getElementById('hudTargetName')?.textContent);

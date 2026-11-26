@@ -240,6 +240,9 @@ function run() {
   assert.strictEqual(LearningEngine.getSubmoduleStats('module2', 'm2_mountains', 'full').total, 117, 'M2 mountains count is 117');
   assert.strictEqual(LearningEngine.getSubmoduleStats('module2', 'm2_volcanoes', 'full').total, 52, 'M2 volcanoes count is 52');
   assert.strictEqual(LearningEngine.getSubmoduleStats('module2', 'm2_plains', 'full').total, 94, 'M2 plains count is 94');
+  const orogenyZones = global.GEO_OROGENY_ZONES || [];
+  assert.strictEqual(orogenyZones.length, 6, 'GEO_OROGENY_ZONES defines all 6 folding belts');
+  assert(reg.module2.items.filter((i) => i.category === 'mountains').every((m) => orogenyZones.some((z) => z.id === m.orogeny && Array.isArray(z.polygons) && z.polygons.length > 0)), 'All 117 mountains map to valid folding zone polygons');
 
   const m2CoreDep = reg.module2.items.find((i) => i.submoduleId === 'm2_depressions' && i.isCoreLandmark);
   assert(!QuizConfig.buildCardSpec(m2CoreDep, 'essentials', LearningEngine.meta.customModules).requiresFlipCard, 'Depressions skip flip card');

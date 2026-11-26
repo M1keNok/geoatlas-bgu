@@ -119,6 +119,13 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
 }
 
+.btn-hud-search {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
 .btn-hud-explore:hover {
   background: rgba(39, 39, 46, 0.96);
   border-color: var(--border-strong);
@@ -213,17 +220,88 @@
   color: #ecfdf5;
 }
 
-.explore-chips {
+.explore-search-row {
   display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  max-height: 118px;
+  align-items: center;
+  gap: 8px;
+}
+
+.explore-search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  font-size: 13.5px;
+}
+
+.explore-zones-btn {
+  flex-shrink: 0;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+.explore-zones-btn.is-active {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.58);
+  color: #34d399;
+}
+
+.explore-orogeny-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.orogeny-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.orogeny-pill.is-active {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+
+.orogeny-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.explore-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+  max-height: 154px;
   overflow-y: auto;
   padding-right: 4px;
 }
 
 .cluster-chip {
-  padding: 6px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
@@ -232,10 +310,38 @@
   color: var(--text-secondary);
 }
 
+.cluster-chip-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cluster-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cluster-chip-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
 .cluster-chip.is-selected {
   background: var(--accent-soft);
   border-color: rgba(16, 185, 129, 0.5);
   color: #34d399;
+}
+
+.explore-empty {
+  grid-column: 1 / -1;
+  padding: 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 /* Quiz 4-Option Bar */
@@ -516,7 +622,7 @@
     right: 6px;
     padding: 8px 10px;
     gap: 6px;
-    max-height: 36dvh;
+    max-height: 44dvh;
     overflow-y: auto;
   }
   #exploreSubtitle {
