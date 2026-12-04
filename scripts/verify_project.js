@@ -119,15 +119,23 @@ function run() {
   });
 
   const m1Cont = reg.module1.items.filter((i) => i.submoduleId === 'm1_continents_earth');
-  assert.strictEqual(m1Cont.length, 46, `Expected 46 items in m1_continents_earth (21 capes + 12 extremes + 13 theory), got ${m1Cont.length}`);
+  assert.strictEqual(m1Cont.length, 49, `Expected 49 items in m1_continents_earth (21 capes + 12 extremes + 13 theory + 3 Oceania regions), got ${m1Cont.length}`);
   assert.strictEqual(reg.module1.decks.length, 4, 'Module 1 must have 4 subdecks');
   assert(!reg.module1.items.some((i) => i.id === 'm1_earth_total_area' || i.id === 'm1_earth_land_area'), 'Earth total area & land % removed');
   assert(!reg.module1.items.some((i) => ['m1_desert_hamada', 'm1_desert_serir_reg', 'm1_desert_erg_kum_nefud', 'm1_desert_shor_takyr'].includes(i.id)), 'Desert glossary cards removed');
   assert(!reg.module1.items.some((i) => i.id === 'm1_bermuda_triangle'), 'Bermuda triangle removed');
   assert.strictEqual(reg.module1.items.filter((i) => i.submoduleId === 'm1_peninsulas').length, 60, 'Expected 60 items in m1_peninsulas');
-  assert.strictEqual(reg.module1.items.filter((i) => i.submoduleId === 'm1_islands').length, 148, 'Expected 148 items in m1_islands');
+  assert.strictEqual(reg.module1.items.filter((i) => i.submoduleId === 'm1_islands').length, 158, 'Expected 158 items in m1_islands (148 + 10 Canadian Archipelago islands)');
   assert.strictEqual(reg.module1.items.filter((i) => i.submoduleId === 'm1_deserts').length, 38, 'Expected 38 items in m1_deserts');
   assert.strictEqual(reg.module1.items.filter((i) => i.askConstituentIslands).length, 24, 'All 24 archipelagos with constituent islands ask theory card');
+
+  const caIslands = reg.module1.items.filter((i) => i.parentArchipelagoId === 'm1_cont_isl_20');
+  assert.strictEqual(caIslands.length, 10, 'Canadian Arctic Archipelago must have all 10 constituent island map items');
+  assert(caIslands.every((i) => i.geometryType === 'polygon' && Array.isArray(i.polygon) && i.polygon.length >= 3), 'All 10 Canadian islands have polygon geometry');
+
+  const oceaniaParts = reg.module1.items.filter((i) => i.category === 'oceania_part');
+  assert.strictEqual(oceaniaParts.length, 3, 'Oceania must have 3 interactive map parts (Melanesia, Micronesia, Polynesia)');
+  assert(oceaniaParts.every((i) => i.geometryType === 'polygon' && !GeoMath.isOralTheoryItem(i)), 'All 3 Oceania parts are interactive polygon map items');
 
   const andes = reg.module2.items.find((i) => i.id === 'm2_mtn_andes');
   const ural = reg.module2.items.find((i) => i.id === 'm2_mtn_ural_mountains');
@@ -184,9 +192,36 @@ function run() {
   // Verify M1 oral cards live inside m1_continents_earth (standalone M1 theory bar hidden), M3 keeps 5 whole oceans
   assert.strictEqual(LearningEngine.getModuleTheoryItems('module1', 'full').length, 0, 'M1 standalone theory bar hidden (integrated into m1_continents_earth)');
   const m1GeneralQueue = LearningEngine.buildSessionQueue({ mode: 'learn', moduleId: 'module1', submoduleId: 'm1_continents_earth' });
-  assert.strictEqual(m1GeneralQueue.length, 46, `m1_continents_earth queue has 46 items (got ${m1GeneralQueue.length})`);
+  assert.strictEqual(m1GeneralQueue.length, 49, `m1_continents_earth queue has 49 items (got ${m1GeneralQueue.length})`);
   assert(m1GeneralQueue[0].name.includes('Северная Америка') || m1GeneralQueue[0].region === 'Северная Америка', 'Continent block starts with North America');
   assert(m1GeneralQueue.slice(0, 8).every((i) => i.region === 'Северная Америка' || i.focusContinent === 'Северная Америка'), 'North America items are grouped into a contiguous 8-item block');
+  const ocIdx = m1GeneralQueue.findIndex((i) => i.id === 'm1_oceania_division');
+  assert(ocIdx >= 0 && m1GeneralQueue[ocIdx + 1]?.id === 'm1_oceania_melanesia' && m1GeneralQueue[ocIdx + 2]?.id === 'm1_oceania_micronesia' && m1GeneralQueue[ocIdx + 3]?.id === 'm1_oceania_polynesia', 'Oceania map parts immediately follow m1_oceania_division');
+  assert(!QuizConfig.buildCardSpec(m1GeneralQueue[ocIdx + 1], 'essentials', LearningEngine.meta.customModules).requiresFlipCard, 'Oceania map parts do not open redundant flip card');
+
+  const m1IslandsQueue = LearningEngine.buildSessionQueue({ mode: 'learn', moduleId: 'module1', submoduleId: 'm1_islands' });
+  const caIdx = m1IslandsQueue.findIndex((i) => i.id === 'm1_cont_isl_20');
+  assert(caIdx >= 0 && m1IslandsQueue.slice(caIdx + 1, caIdx + 11).every((i) => i.parentArchipelagoId === 'm1_cont_isl_20'), 'All 10 Canadian islands immediately follow m1_cont_isl_20 in m1_islands queue');
+
+  // Verify polygon hitboxes for Oceania parts & Canadian Archipelago islands
+  const mel = reg.module1.items.find((i) => i.id === 'm1_oceania_melanesia');
+  const mic = reg.module1.items.find((i) => i.id === 'm1_oceania_micronesia');
+  const pol = reg.module1.items.find((i) => i.id === 'm1_oceania_polynesia');
+  assert(GeoMath.checkSpatialHit(-8, 155, mel, 3).hit, 'Melanesia polygon hits inside');
+  assert(GeoMath.checkSpatialHit(8, 150, mic, 3).hit, 'Micronesia polygon hits inside');
+  assert(GeoMath.checkSpatialHit(-10, -155, pol, 3).hit, 'Polynesia polygon hits at -155 deg (antimeridian unwrapped)');
+  assert(GeoMath.checkSpatialHit(19.6, -155.5, pol, 3).hit, 'Polynesia polygon hits Hawaii vertex');
+  assert(GeoMath.checkSpatialHit(-41, 174, pol, 3).hit, 'Polynesia polygon hits New Zealand vertex');
+  assert(GeoMath.checkSpatialHit(-27.1, -109.3, pol, 3).hit, 'Polynesia polygon hits Easter Island vertex');
+  assert(!GeoMath.checkSpatialHit(0, 0, pol, 3).hit, 'Atlantic misses Polynesia');
+  caIslands.forEach((isl) => {
+    assert(GeoMath.checkSpatialHit(isl.lat, isl.lng, isl, 4).hit, `Canadian island ${isl.name} hits its own center`);
+    caIslands.forEach((other) => {
+      if (other.id !== isl.id) {
+        assert(!GeoMath.checkSpatialHit(other.lat, other.lng, isl, 4).hit, `Canadian island ${isl.name} must not false-hit ${other.name} center`);
+      }
+    });
+  });
 
   // Verify archipelago constituent islands card ONLY on 12 key archipelagos & no name spoiler
   const brit = reg.module1.items.find((i) => i.id === 'm1_cont_isl_7');

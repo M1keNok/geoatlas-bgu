@@ -39,7 +39,7 @@
   }
 
   function shortestLngDelta(fromLng, toLng) {
-    return ((toLng - fromLng + 540) % 360) - 180;
+    return ((((toLng - fromLng + 180) % 360) + 360) % 360) - 180;
   }
 
   function normalizeBounds(bounds) {
@@ -151,6 +151,30 @@
     return calcPolylineClosest(lat, lng, coords).distKm;
   }
 
+  function pointInPolygon(lat, lng, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const yi = Number(ring[i][0]) || 0;
+      const xi = Number(ring[i][1]) || 0;
+      const yj = Number(ring[j][0]) || 0;
+      const xj = Number(ring[j][1]) || 0;
+      if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi || 1e-12) + xi) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  function calcPolygonClosest(lat, lng, ring) {
+    if (!Array.isArray(ring) || ring.length < 3) return { distKm: Infinity, lat: 0, lng: 0 };
+    const refLng = ring.reduce((sum, p) => sum + (Number(p[1]) || 0), 0) / ring.length;
+    const adjLng = refLng + shortestLngDelta(refLng, lng);
+    if (pointInPolygon(lat, adjLng, ring)) {
+      return { distKm: 0, lat, lng: normalizeLng(adjLng) };
+    }
+    return calcPolylineClosest(lat, adjLng, ring.concat([ring[0]]));
+  }
+
   function getItemCenter(item) {
     if (!item) return { lat: 0, lng: 0 };
     if (Array.isArray(item.coords) && item.coords.length > 0) {
@@ -192,6 +216,11 @@
 
   function getToleranceKm(item, zoom = 3) {
     const z = Number(zoom) || 3;
+    const isPoly = item && item.geometryType === 'polygon' && Array.isArray(item.polygon);
+    if (isPoly) {
+      const base = typeof item.hitRadiusKm === 'number' && item.hitRadiusKm > 0 ? item.hitRadiusKm : 40;
+      return z <= 3 ? Math.round(base * 1.4) : z >= 6 ? Math.round(base * 0.75) : base;
+    }
     const isLine = item && item.geometryType === 'polyline' && Array.isArray(item.coords);
     const nb = item ? normalizeBounds(item.bounds) : null;
     const customRadius = item && typeof item.hitRadiusKm === 'number' ? item.hitRadiusKm : 0;
@@ -217,6 +246,17 @@
     }
     const tolKm = getToleranceKm(item, zoom);
     const center = getItemCenter(item);
+
+    if (item.geometryType === 'polygon' && Array.isArray(item.polygon) && item.polygon.length >= 3) {
+      const closest = calcPolygonClosest(clickLat, clickLng, item.polygon);
+      return {
+        hit: closest.distKm <= tolKm,
+        distKm: Math.round(closest.distKm),
+        targetLat: closest.lat,
+        targetLng: closest.lng
+      };
+    }
+
     const nb = normalizeBounds(item.bounds);
 
     if (nb) {
@@ -308,6 +348,9 @@
     if (id.includes('_shubaev')) return 10;
     if (id.includes('_area')) return 11;
     if (id === 'm1_oceania_division') return 12;
+    if (id === 'm1_oceania_melanesia') return 13;
+    if (id === 'm1_oceania_micronesia') return 14;
+    if (id === 'm1_oceania_polynesia') return 15;
     if (it.category === 'continent_peak') return 20;
     if (it.category === 'continent_depr') return 21;
     return 30;
@@ -370,6 +413,10 @@
       const mb = getMacroregion(b);
       if (ma !== mb) return ma.localeCompare(mb);
 
+      if (a.parentArchipelagoId && a.parentArchipelagoId === b.parentArchipelagoId) {
+        return (a.archipelagoOrder || 0) - (b.archipelagoOrder || 0);
+      }
+
       return 0;
     });
   }
@@ -382,6 +429,8 @@
     isOralTheoryItem,
     calcDistanceKm,
     calcPolylineDistanceKm,
+    pointInPolygon,
+    calcPolygonClosest,
     calcCompass8Rhumb,
     getToleranceKm,
     checkSpatialHit,

@@ -41,7 +41,8 @@
     volcanic_island: '#f97316',
     coral_island: '#2dd4bf',
     peninsula: '#fb923c',
-    desert: '#fcd34d'
+    desert: '#fcd34d',
+    oceania_part: '#a855f7'
   };
 
   const MapEngine = {
@@ -237,13 +238,25 @@
       this.map.setView([c.lat, c.lng], Math.min(maxZoom, 5), { animate: true });
     },
 
+    fitBounds(boundsArr, maxZoom = 4) {
+      if (!this.map || typeof global.L === 'undefined') return;
+      const nb = GeoAtlas.GeoMath.normalizeBounds(boundsArr);
+      if (!nb) return;
+      const b = global.L.latLngBounds(nb[0], nb[1]);
+      if (b.isValid()) {
+        this.map.fitBounds(b, { padding: [55, 55], maxZoom, animate: true });
+      }
+    },
+
     fitBatch(items, maxZoom = 5) {
       if (!this.map || !Array.isArray(items) || typeof global.L === 'undefined') return;
       const pts = [];
       items.forEach((it) => {
         if (!it || GeoAtlas.GeoMath.isOralTheoryItem(it)) return;
         const nb = GeoAtlas.GeoMath.normalizeBounds(it.bounds);
-        if (Array.isArray(it.coords) && it.coords.length) {
+        if (it.geometryType === 'polygon' && Array.isArray(it.polygon) && it.polygon.length >= 3) {
+          it.polygon.forEach((c) => pts.push([Number(c[0]) || 0, Number(c[1]) || 0]));
+        } else if (Array.isArray(it.coords) && it.coords.length) {
           it.coords.forEach((c) => pts.push([c[0], c[1]]));
         } else if (nb) {
           pts.push(nb[0], nb[1]);
@@ -260,8 +273,18 @@
         this.map.setView(pts[0], 4, { animate: true });
         return;
       }
-      const clean = this._unwrapAntimeridian(pts);
-      const bounds = global.L.latLngBounds(clean);
+      const normPts = pts.map(([la, lo]) => [la, GeoAtlas.GeoMath.normalizeLng(lo)]);
+      const normLngs = normPts.map((p) => p[1]);
+      const posPts = normPts.map(([la, lo]) => [la, lo < 0 ? lo + 360 : lo]);
+      const posLngs = posPts.map((p) => p[1]);
+      const normSpan = Math.max(...normLngs) - Math.min(...normLngs);
+      const posSpan = Math.max(...posLngs) - Math.min(...posLngs);
+      if (Math.min(normSpan, posSpan) > 220) {
+        this.resetWorldView();
+        return;
+      }
+      const chosen = posSpan < normSpan ? posPts : normPts;
+      const bounds = global.L.latLngBounds(chosen);
       if (bounds.isValid()) {
         this.map.fitBounds(bounds, { padding: [65, 65], maxZoom, animate: true });
       }
@@ -321,19 +344,62 @@
       const nb = GeoAtlas.GeoMath.normalizeBounds(item.bounds);
       let primaryLayer = null;
 
-      if (nb && !opts.pointOnly) {
-        const rect = L.rectangle(nb, {
+      if (item.geometryType === 'polygon' && Array.isArray(item.polygon) && item.polygon.length >= 3) {
+        const polyLayer = L.polygon(item.polygon, {
           color,
-          weight: opts.highlight ? 2.5 : opts.subtle ? 1.3 : 1.6,
-          opacity: opts.highlight ? 0.95 : opts.subtle ? 0.55 : 0.75,
+          weight: opts.highlight ? 2.8 : opts.subtle ? 1.5 : 2,
+          opacity: opts.highlight ? 0.96 : opts.subtle ? 0.72 : 0.85,
           fillColor: color,
-          fillOpacity: opts.highlight ? 0.22 : opts.subtle ? 0.08 : 0.12,
+          fillOpacity: opts.highlight ? 0.3 : opts.subtle ? 0.13 : 0.18,
           dashArray: opts.dashed || opts.subtle ? '5 4' : null,
           interactive,
           renderer: this.canvasRenderer
         }).addTo(group);
 
         if (onClick) {
+          polyLayer.on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            onClick(item, e.latlng);
+          });
+        }
+        if (showLabel) {
+          const c = GeoAtlas.GeoMath.getItemCenter(item);
+          const refLng = item.polygon.reduce((sum, p) => sum + (Number(p[1]) || 0), 0) / item.polygon.length;
+          const labelLng = refLng + GeoAtlas.GeoMath.shortestLngDelta(refLng, c.lng);
+          L.marker([c.lat, labelLng], {
+            interactive: !!onClick,
+            icon: L.divIcon({
+              className: 'geo-pill-label' + (opts.highlight ? ' is-highlight' : ''),
+              html: `<span>${labelText}</span>`,
+              iconSize: null
+            })
+          })
+            .addTo(group)
+            .on('click', (e) => {
+              L.DomEvent.stopPropagation(e);
+              if (onClick) onClick(item, e.latlng);
+            });
+        } else if (hoverLabel) {
+          polyLayer.bindTooltip(labelText, { sticky: true, className: 'geo-map-tooltip' });
+        }
+        return polyLayer;
+      }
+
+      if (nb && !opts.pointOnly) {
+        const isOutlineOnly = Boolean(item.outlineOnly && opts.subtle && !opts.highlight);
+        const rect = L.rectangle(nb, {
+          color,
+          weight: opts.highlight ? 2.5 : opts.subtle ? 1.3 : 1.6,
+          opacity: opts.highlight ? 0.95 : opts.subtle ? 0.5 : 0.75,
+          fill: !isOutlineOnly,
+          fillColor: color,
+          fillOpacity: isOutlineOnly ? 0 : opts.highlight ? 0.22 : opts.subtle ? 0.08 : 0.12,
+          dashArray: opts.dashed || opts.subtle ? '5 4' : null,
+          interactive: isOutlineOnly ? false : interactive,
+          renderer: this.canvasRenderer
+        }).addTo(group);
+
+        if (onClick && !isOutlineOnly) {
           rect.on('click', (e) => {
             L.DomEvent.stopPropagation(e);
             onClick(item, e.latlng);
@@ -413,6 +479,14 @@
       return primaryLayer || marker;
     },
 
+    _orderShapesForDraw(items) {
+      return items.slice().sort((a, b) => {
+        const ra = a && a.bounds && a.geometryType !== 'polygon' ? 0 : 1;
+        const rb = b && b.bounds && b.geometryType !== 'polygon' ? 0 : 1;
+        return ra - rb;
+      });
+    },
+
     drawPoolShapes(items, opts = {}) {
       if (!this.poolGroup) return;
       this.poolGroup.clearLayers();
@@ -424,7 +498,7 @@
       const onClick = opts.onClick || null;
       const getColor = typeof opts.getColor === 'function' ? opts.getColor : null;
 
-      items.forEach((it) => {
+      this._orderShapesForDraw(items).forEach((it) => {
         if (!it || GeoAtlas.GeoMath.isOralTheoryItem(it)) return;
         const isSel = it.id === selectedId;
         this.drawItemShape(this.poolGroup, it, {
@@ -481,10 +555,11 @@
       if (!this.atlasGroup) return;
       this.atlasGroup.clearLayers();
       const shouldShowLabels = showLabels && items.length <= 80;
-      items.forEach((it) => {
+      this._orderShapesForDraw(items).forEach((it) => {
         if (GeoAtlas.GeoMath.isOralTheoryItem(it)) return;
         const isSel = it.id === selectedId;
         this.drawItemShape(this.atlasGroup, it, {
+          color: it.exploreColor || null,
           highlight: isSel,
           showLabel: shouldShowLabels || isSel,
           hoverLabel: !shouldShowLabels,

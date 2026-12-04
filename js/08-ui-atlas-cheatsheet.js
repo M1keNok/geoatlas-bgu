@@ -482,7 +482,7 @@
       const typeLbl = it.categoryLabel || GeoAtlas.LearningEngine.getCategoryLabel(it);
       const zone = this.submoduleId === 'm2_mountains' ? this._getZoneMeta(it.orogeny) : null;
       const peakStr = it.heightM ? `${it.heightM} м${it.peakName && it.peakName !== '-' ? ` (${it.peakName})` : ''}` : '';
-      const detail = [zone?.fullLabel, it.region || it.continent, peakStr, it.ocean || it.basin, it.description].filter(Boolean).join(' · ');
+      const detail = [zone?.fullLabel, it.region || it.continent, peakStr, it.ocean || it.basin, it.description || (it.exploreColor || it.parentArchipelagoId ? it.locationDesc : '')].filter(Boolean).join(' · ');
       infoEl.innerHTML = `<span class="badge badge-type-prominent">${typeLbl}</span> <strong>${it.name}</strong>${detail ? ` — ${detail}` : ''}`;
       infoEl.classList.remove('hidden');
     },
@@ -525,7 +525,7 @@
         selectedId: this.selectedId,
         showLabels: true,
         hoverLabel: true,
-        getColor: isMtn ? (it) => this._getZoneMeta(it.orogeny)?.color || '#f59e0b' : null,
+        getColor: isMtn ? (it) => this._getZoneMeta(it.orogeny)?.color || '#f59e0b' : (it) => it.exploreColor || null,
         onClick: (clicked) => this._selectItem(clicked, true)
       });
       if (fit) GeoAtlas.MapEngine.fitBatch(list, 4);

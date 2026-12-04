@@ -28,6 +28,9 @@
     sessionWeak: 0,
     _currentCardSpec: null,
     _exploreReturnIndex: null,
+    _activeFocusGroup: null,
+    _needsGroupRefit: false,
+    _didInitialFit: false,
     _revealTimer: null,
 
     init() {
@@ -116,6 +119,9 @@
       this.sessionWeak = 0;
       this._sessionRepeats = {};
       this._exploreReturnIndex = null;
+      this._activeFocusGroup = null;
+      this._needsGroupRefit = false;
+      this._didInitialFit = false;
 
       GeoAtlas.UIHub.hide();
       GeoAtlas.UIAtlas.hideHud();
@@ -155,6 +161,9 @@
       this.active = false;
       this.inExploreStage = false;
       this._exploreReturnIndex = null;
+      this._activeFocusGroup = null;
+      this._needsGroupRefit = false;
+      this._didInitialFit = false;
       this._pendingFirstRunTutorial = false;
       this._hideAllSubBars();
       ['tutorialModal', 'trainerHud', 'flipOverlay', 'resultsModal'].forEach((id) =>
@@ -192,6 +201,9 @@
       GeoAtlas.TelegramBridge?.hapticImpact('light');
       this.currentIndex = typeof this._exploreReturnIndex === 'number' ? this._exploreReturnIndex : 0;
       this._exploreReturnIndex = null;
+      this._activeFocusGroup = null;
+      this._needsGroupRefit = false;
+      this._didInitialFit = false;
       GeoAtlas.UIExplore?.close();
       this._drawClickablePoolSilhouettes();
       this._presentItem(this.queue[this.currentIndex]);
@@ -280,6 +292,8 @@
       const isPeak = item.category === 'continent_peak';
       const isDepr = item.category === 'continent_depr';
       const isArchipelago = Boolean(item.askConstituentIslands && item.constituentIslands);
+      const isOceaniaPart = item.category === 'oceania_part';
+      const isCanadianIsland = item.parentArchipelagoId === 'm1_cont_isl_20';
       targetNameEl.textContent = isCape
         ? GeoAtlas.extractCapePrompt(item)
         : isPeak
@@ -295,8 +309,24 @@
         ? 'Покажите впадину на карте, затем вспомните её название и отметку (3 попытки)'
         : isArchipelago
         ? 'Архипелаг · покажите на карте, затем вспомните входящие острова (3 попытки)'
+        : isOceaniaPart
+        ? 'Часть Океании · покажите область на карте (3 попытки)'
+        : isCanadianIsland
+        ? `Канадский Арктический архипелаг (${item.archipelagoOrder || ''}/10) · покажите остров на карте (3 попытки)`
         : `${typeLabel} · найдите и нажмите на карте (3 попытки)`;
-      if (this.currentIndex === 0) GeoAtlas.MapEngine.fitBatch(this.pool.length ? this.pool : this.queue, 4);
+
+      const nextGroup = item.focusGroup || null;
+      if (nextGroup && (nextGroup !== this._activeFocusGroup || this._needsGroupRefit)) {
+        this._activeFocusGroup = nextGroup;
+        this._needsGroupRefit = false;
+        this._didInitialFit = true;
+        if (item.focusBounds) GeoAtlas.MapEngine.fitBounds(item.focusBounds, 4);
+      } else if (!nextGroup && (this._activeFocusGroup || !this._didInitialFit)) {
+        this._activeFocusGroup = null;
+        this._needsGroupRefit = false;
+        this._didInitialFit = true;
+        GeoAtlas.MapEngine.fitBatch(this.pool.length ? this.pool : this.queue, 4);
+      }
     },
 
     _handleMapClick(lat, lng, zoom, clickedItem = null) {
@@ -312,9 +342,20 @@
       const item = this._currentItem();
       if (!item || GeoAtlas.GeoMath.isOralTheoryItem(item)) return;
 
+      const wrongSiblingPolygon = !!(
+        clickedItem &&
+        clickedItem.id !== item.id &&
+        ((clickedItem.category === 'oceania_part' && item.category === 'oceania_part') ||
+          (clickedItem.parentArchipelagoId && clickedItem.parentArchipelagoId === item.parentArchipelagoId))
+      );
       const directHit = !!(clickedItem && clickedItem.id === item.id);
       const res = directHit
         ? { hit: true, distKm: 0, targetLat: lat, targetLng: lng }
+        : wrongSiblingPolygon
+        ? (() => {
+            const check = GeoAtlas.GeoMath.checkSpatialHit(lat, lng, item, zoom);
+            return { hit: false, distKm: check.distKm, targetLat: check.targetLat, targetLng: check.targetLng };
+          })()
         : GeoAtlas.GeoMath.checkSpatialHit(lat, lng, item, zoom);
 
       if (res.hit) {
@@ -385,6 +426,7 @@
           showLabel: true
         });
         GeoAtlas.MapEngine.fitItem(item, 5);
+        if (this._activeFocusGroup) this._needsGroupRefit = true;
       }
 
       const res = GeoAtlas.LearningEngine.recordCompositeResult(item.id, {

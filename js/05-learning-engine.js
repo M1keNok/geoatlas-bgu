@@ -21,6 +21,7 @@
     continent_theory: 'Теория: материки и Земля',
     continent_peak: 'Высшая точка материка',
     continent_depr: 'Низшая точка материка',
+    oceania_part: 'Часть Океании',
     mountains: 'Горы / Хребет',
     volcanoes: 'Вулкан',
     depressions: 'Впадина',
@@ -137,7 +138,7 @@
         return { requiresFlipCard: false };
       }
       const isM3Ocean = Boolean(item.id && /^m3_sea_[a-z_]+_ocean$/.test(item.id));
-      if (!forceTheory && item.moduleId === 'module3' && !isM3Ocean) {
+      if (!forceTheory && ((item.moduleId === 'module3' && !isM3Ocean) || item.category === 'oceania_part')) {
         return { requiresFlipCard: false };
       }
 
