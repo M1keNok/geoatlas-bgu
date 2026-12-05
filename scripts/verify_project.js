@@ -244,6 +244,16 @@ function run() {
   const m1MapQueue = LearningEngine.buildSessionQueue({ mode: 'learn', moduleId: 'module1' });
   const firstNonCapeIdx = m1MapQueue.findIndex((i) => i.category !== 'extreme_point');
   assert(firstNonCapeIdx === 21, `All 21 capes must come first in M1 queue (got ${firstNonCapeIdx})`);
+
+  // Verify full-section test queue includes all unique module items once (even skipped/mastered)
+  LearningEngine.meta.skippedCards = { m1_oceania_division: true };
+  LearningEngine.markMastered('m1_cont_isl_7');
+  const m1TestQueue = LearningEngine.buildSessionQueue({ mode: 'test', moduleId: 'module1' });
+  const m1StatsTotal = LearningEngine.getModuleStats('module1', 'full').total;
+  assert.strictEqual(m1TestQueue.length, m1StatsTotal, `M1 test queue covers all ${m1StatsTotal} module1 items without omissions`);
+  assert.strictEqual(new Set(m1TestQueue.map((i) => i.id)).size, m1TestQueue.length, 'M1 test queue has zero duplicate items');
+  LearningEngine.meta.skippedCards = {};
+  delete LearningEngine.states['m1_cont_isl_7'];
   assert(
     m1MapQueue[21].category === 'continent_peak' || m1MapQueue[21].category === 'continent_depr',
     'Continent peaks/depressions immediately follow capes in M1 queue'

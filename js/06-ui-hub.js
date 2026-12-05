@@ -272,6 +272,13 @@
             </div>
           </div>
           ${primaryHtml ? `<div class="subdeck-btn-list">${primaryHtml}</div>` : ''}
+          <button class="module-test-btn btn-shine" data-start-mode="test:${mod.id}" type="button">
+            <span class="module-test-btn-main">
+              <span class="module-test-btn-title">📝 Тест по всему разделу</span>
+              <span class="module-test-btn-sub">Все ${stats.total} объектов без повторов · итоговый %</span>
+            </span>
+            <span class="module-test-btn-arrow" aria-hidden="true">→</span>
+          </button>
         `;
 
         grid.appendChild(card);

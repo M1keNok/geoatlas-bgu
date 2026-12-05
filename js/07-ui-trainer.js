@@ -9,7 +9,8 @@
   const MODE_LABELS = {
     learn: '🗺️ Учить по карте',
     weak: '🎯 Слабые места',
-    theory: '📖 Устная теория'
+    theory: '📖 Устная теория',
+    test: '📝 Тест по разделу'
   };
 
   const UITrainer = {
@@ -56,7 +57,7 @@
       Object.entries(clickMap).forEach(([id, fn]) => byId(id)?.addEventListener('click', fn));
 
       byId('btnReopenExplore')?.addEventListener('click', () => {
-        if (!this.active || this.mode === 'theory' || !this.pool.length) return;
+        if (!this.active || this.mode === 'theory' || this.mode === 'test' || !this.pool.length) return;
         GeoAtlas.TelegramBridge?.hapticImpact('light');
         this._exploreReturnIndex = this.currentIndex;
         this._openExploreStage();
@@ -119,9 +120,7 @@
       this.sessionWeak = 0;
       this._sessionRepeats = {};
       this._exploreReturnIndex = null;
-      this._activeFocusGroup = null;
-      this._needsGroupRefit = false;
-      this._didInitialFit = false;
+      this._resetFocusState();
 
       GeoAtlas.UIHub.hide();
       GeoAtlas.UIAtlas.hideHud();
@@ -156,14 +155,18 @@
       return this.submoduleId ? `${this.moduleId || 'all'}:${this.submoduleId}` : this.moduleId || 'all';
     },
 
+    _resetFocusState() {
+      this._activeFocusGroup = null;
+      this._needsGroupRefit = false;
+      this._didInitialFit = false;
+    },
+
     exitToHub() {
       clearTimeout(this._revealTimer);
       this.active = false;
       this.inExploreStage = false;
       this._exploreReturnIndex = null;
-      this._activeFocusGroup = null;
-      this._needsGroupRefit = false;
-      this._didInitialFit = false;
+      this._resetFocusState();
       this._pendingFirstRunTutorial = false;
       this._hideAllSubBars();
       ['tutorialModal', 'trainerHud', 'flipOverlay', 'resultsModal'].forEach((id) =>
@@ -201,9 +204,7 @@
       GeoAtlas.TelegramBridge?.hapticImpact('light');
       this.currentIndex = typeof this._exploreReturnIndex === 'number' ? this._exploreReturnIndex : 0;
       this._exploreReturnIndex = null;
-      this._activeFocusGroup = null;
-      this._needsGroupRefit = false;
-      this._didInitialFit = false;
+      this._resetFocusState();
       GeoAtlas.UIExplore?.close();
       this._drawClickablePoolSilhouettes();
       this._presentItem(this.queue[this.currentIndex]);
@@ -279,7 +280,8 @@
 
       if (dotsEl) dotsEl.classList.remove('hidden');
       document.getElementById('btnReveal')?.classList.remove('hidden');
-      document.getElementById('btnReopenExplore')?.classList.toggle('hidden', this.mode === 'theory' || !this.pool.length);
+      document.getElementById('btnMarkMastered')?.classList.toggle('hidden', this.mode === 'test');
+      document.getElementById('btnReopenExplore')?.classList.toggle('hidden', this.mode === 'theory' || this.mode === 'test' || !this.pool.length);
 
       if (this.mode === 'theory' || GeoAtlas.GeoMath.isOralTheoryItem(item)) {
         targetNameEl.textContent = item.name;
@@ -292,27 +294,17 @@
       const isPeak = item.category === 'continent_peak';
       const isDepr = item.category === 'continent_depr';
       const isArchipelago = Boolean(item.askConstituentIslands && item.constituentIslands);
-      const isOceaniaPart = item.category === 'oceania_part';
-      const isCanadianIsland = item.parentArchipelagoId === 'm1_cont_isl_20';
       targetNameEl.textContent = isCape
         ? GeoAtlas.extractCapePrompt(item)
-        : isPeak
-        ? `Высшая точка: ${item.region || item.continent || 'Материк'}`
-        : isDepr
-        ? `Низшая точка: ${item.region || item.continent || 'Материк'}`
+        : isPeak ? `Высшая точка: ${item.region || item.continent || 'Материк'}`
+        : isDepr ? `Низшая точка: ${item.region || item.continent || 'Материк'}`
         : item.name;
-      subPromptEl.textContent = isCape
-        ? 'Покажите эту крайнюю точку на карте, затем вспомните название мыса (3 попытки)'
-        : isPeak
-        ? 'Покажите вершину на карте, затем вспомните её название и высоту (3 попытки)'
-        : isDepr
-        ? 'Покажите впадину на карте, затем вспомните её название и отметку (3 попытки)'
-        : isArchipelago
-        ? 'Архипелаг · покажите на карте, затем вспомните входящие острова (3 попытки)'
-        : isOceaniaPart
-        ? 'Часть Океании · покажите область на карте (3 попытки)'
-        : isCanadianIsland
-        ? `Канадский Арктический архипелаг (${item.archipelagoOrder || ''}/10) · покажите остров на карте (3 попытки)`
+      subPromptEl.textContent = isCape ? 'Покажите эту крайнюю точку на карте, затем вспомните название мыса (3 попытки)'
+        : isPeak ? 'Покажите вершину на карте, затем вспомните её название и высоту (3 попытки)'
+        : isDepr ? 'Покажите впадину на карте, затем вспомните её название и отметку (3 попытки)'
+        : isArchipelago ? 'Архипелаг · покажите на карте, затем вспомните входящие острова (3 попытки)'
+        : item.category === 'oceania_part' ? 'Часть Океании · покажите область на карте (3 попытки)'
+        : item.parentArchipelagoId === 'm1_cont_isl_20' ? `Канадский Арктический архипелаг (${item.archipelagoOrder || ''}/10) · покажите остров на карте (3 попытки)`
         : `${typeLabel} · найдите и нажмите на карте (3 попытки)`;
 
       const nextGroup = item.focusGroup || null;
@@ -322,8 +314,7 @@
         this._didInitialFit = true;
         if (item.focusBounds) GeoAtlas.MapEngine.fitBounds(item.focusBounds, 4);
       } else if (!nextGroup && (this._activeFocusGroup || !this._didInitialFit)) {
-        this._activeFocusGroup = null;
-        this._needsGroupRefit = false;
+        this._resetFocusState();
         this._didInitialFit = true;
         GeoAtlas.MapEngine.fitBatch(this.pool.length ? this.pool : this.queue, 4);
       }
@@ -342,21 +333,15 @@
       const item = this._currentItem();
       if (!item || GeoAtlas.GeoMath.isOralTheoryItem(item)) return;
 
-      const wrongSiblingPolygon = !!(
-        clickedItem &&
-        clickedItem.id !== item.id &&
-        ((clickedItem.category === 'oceania_part' && item.category === 'oceania_part') ||
-          (clickedItem.parentArchipelagoId && clickedItem.parentArchipelagoId === item.parentArchipelagoId))
-      );
+      const wrongSiblingPolygon = !!(clickedItem && clickedItem.id !== item.id && (
+        (clickedItem.category === 'oceania_part' && item.category === 'oceania_part') ||
+        (clickedItem.parentArchipelagoId && clickedItem.parentArchipelagoId === item.parentArchipelagoId)
+      ));
       const directHit = !!(clickedItem && clickedItem.id === item.id);
-      const res = directHit
+      let res = directHit
         ? { hit: true, distKm: 0, targetLat: lat, targetLng: lng }
-        : wrongSiblingPolygon
-        ? (() => {
-            const check = GeoAtlas.GeoMath.checkSpatialHit(lat, lng, item, zoom);
-            return { hit: false, distKm: check.distKm, targetLat: check.targetLat, targetLng: check.targetLng };
-          })()
         : GeoAtlas.GeoMath.checkSpatialHit(lat, lng, item, zoom);
+      if (!directHit && wrongSiblingPolygon) res = { ...res, hit: false };
 
       if (res.hit) {
         this.awaitingNext = true;
@@ -429,18 +414,18 @@
         if (this._activeFocusGroup) this._needsGroupRefit = true;
       }
 
-      const res = GeoAtlas.LearningEngine.recordCompositeResult(item.id, {
+      this._recordResult(item, {
         mapMistakes: 3,
         mapRevealed: true,
         theoryRecalled: true,
         hadFlipCard: false
       });
-      this._tallyGrade(res.grade);
-      this._scheduleAnkiRepeat(item, res);
 
       const compass = document.getElementById('compassBanner');
       if (compass) {
-        compass.textContent = `📍 ${item.name} · добавлено в повторение`;
+        compass.textContent = this.mode === 'test'
+          ? `📍 ${item.name} · не засчитано`
+          : `📍 ${item.name} · добавлено в повторение`;
         compass.classList.remove('hidden');
       }
       clearTimeout(this._revealTimer);
@@ -452,7 +437,7 @@
 
     markCurrentMastered() {
       const item = this._currentItem();
-      if (!item || this.inExploreStage || this.awaitingNext) return;
+      if (!item || this.inExploreStage || this.awaitingNext || this.mode === 'test') return;
       GeoAtlas.AudioEngine.playSuccess();
       GeoAtlas.TelegramBridge?.hapticNotification('success');
       GeoAtlas.LearningEngine.markMastered(item.id);
@@ -469,15 +454,13 @@
       const spec = GeoAtlas.QuizConfig.buildCardSpec(item, meta.depthPreset, meta.customModules);
       const cardSkipped = !!(meta.skippedCards && meta.skippedCards[item.id]);
 
-      if (mapRevealed || cardSkipped || !spec.requiresFlipCard) {
-        const res = GeoAtlas.LearningEngine.recordCompositeResult(item.id, {
+      if (mapRevealed || (this.mode !== 'test' && cardSkipped) || !spec.requiresFlipCard) {
+        this._recordResult(item, {
           mapMistakes,
           mapRevealed,
           theoryRecalled: true,
           hadFlipCard: false
         });
-        this._tallyGrade(res.grade);
-        this._scheduleAnkiRepeat(item, res);
         this._advanceCursor();
         return;
       }
@@ -488,8 +471,7 @@
     _openFlipCard(item, { mapMistakes, mapRevealed, spec } = {}) {
       const meta = GeoAtlas.LearningEngine.meta;
       const forceTheory = this.mode === 'theory';
-      const cardSpec =
-        spec || GeoAtlas.QuizConfig.buildCardSpec(item, meta.depthPreset, meta.customModules, { forceTheory });
+      const cardSpec = spec || GeoAtlas.QuizConfig.buildCardSpec(item, meta.depthPreset, meta.customModules, { forceTheory });
       const overlay = document.getElementById('flipOverlay');
       const card = document.getElementById('flipCard');
       if (!overlay || !card) return;
@@ -499,27 +481,15 @@
 
       const isOral = forceTheory || GeoAtlas.GeoMath.isOralTheoryItem(item);
       const badgeText = cardSpec.badge || item.categoryLabel || 'Справка';
-
-      document.getElementById('flipBadgeFront').textContent = badgeText;
-      document.getElementById('flipStepFront').textContent = isOral
-        ? `${this.currentIndex + 1} / ${this.queue.length}`
-        : 'Устная проверка';
-      document.getElementById('flipItemTitleFront').textContent = cardSpec.frontTitle || item.name;
-      document.getElementById('flipPromptFront').textContent =
-        cardSpec.prompt || 'Вспомните ключевой географический факт об объекте';
-
-      document.getElementById('flipBadgeBack').textContent = badgeText;
-      document.getElementById('flipItemTitleBack').textContent =
-        item.peakName ? `${item.name}: ${item.peakName}` : item.deprName ? `${item.name}: ${item.deprName}` : item.name;
-      const ansText =
-        cardSpec.answer ||
-        [item.continent || item.region, item.ocean, item.description].filter(Boolean).join(' · ') ||
-        'Изучите расположение на карте';
-      document.getElementById('flipAnswerBox').textContent = ansText;
-
-      document.getElementById('flipFactsList').innerHTML = (cardSpec.facts || [])
-        .map((f) => `<div class="flip-fact-row"><strong>${f.label}:</strong> ${f.val}</div>`)
-        .join('');
+      const setFlipTxt = (id, v) => { document.getElementById(id).textContent = v; };
+      setFlipTxt('flipBadgeFront', badgeText);
+      setFlipTxt('flipStepFront', isOral ? `${this.currentIndex + 1} / ${this.queue.length}` : 'Устная проверка');
+      setFlipTxt('flipItemTitleFront', cardSpec.frontTitle || item.name);
+      setFlipTxt('flipPromptFront', cardSpec.prompt || 'Вспомните ключевой географический факт об объекте');
+      setFlipTxt('flipBadgeBack', badgeText);
+      setFlipTxt('flipItemTitleBack', item.peakName ? `${item.name}: ${item.peakName}` : item.deprName ? `${item.name}: ${item.deprName}` : item.name);
+      setFlipTxt('flipAnswerBox', cardSpec.answer || [item.continent || item.region, item.ocean, item.description].filter(Boolean).join(' · ') || 'Изучите расположение на карте');
+      document.getElementById('flipFactsList').innerHTML = (cardSpec.facts || []).map((f) => `<div class="flip-fact-row"><strong>${f.label}:</strong> ${f.val}</div>`).join('');
 
       const mapResBadge = document.getElementById('flipMapResultBadge');
       const binActions = document.getElementById('flipBinaryActions');
@@ -542,6 +512,9 @@
         contAction?.classList.add('hidden');
       }
 
+      document.querySelectorAll('.flip-skip-btn, .flip-skip-hint').forEach((el) =>
+        el.classList.toggle('hidden', this.mode === 'test')
+      );
       overlay.classList.remove('hidden');
     },
 
@@ -554,6 +527,17 @@
       }
     },
 
+    _recordResult(item, opts) {
+      if (this.mode === 'test') {
+        const theoryMissed = Boolean(opts.hadFlipCard && !opts.theoryRecalled);
+        this._tallyGrade(opts.mapRevealed || opts.mapMistakes >= 1 || theoryMissed ? 'WEAK' : 'STRONG');
+        return;
+      }
+      const res = GeoAtlas.LearningEngine.recordCompositeResult(item.id, opts);
+      this._tallyGrade(res.grade);
+      this._scheduleAnkiRepeat(item, res);
+    },
+
     _finishFlip(theoryRecalled) {
       GeoAtlas.AudioEngine.playClick();
       const ctx = this._currentCardSpec;
@@ -564,19 +548,18 @@
       }
 
       GeoAtlas.TelegramBridge?.hapticNotification(theoryRecalled ? 'success' : 'warning');
-      const res = GeoAtlas.LearningEngine.recordCompositeResult(ctx.item.id, {
+      this._recordResult(ctx.item, {
         mapMistakes: ctx.mapMistakes || 0,
         mapRevealed: !!ctx.mapRevealed,
         theoryRecalled: !!theoryRecalled,
         hadFlipCard: !!(ctx.cardSpec && ctx.cardSpec.requiresFlipCard)
       });
-      this._tallyGrade(res.grade);
-      this._scheduleAnkiRepeat(ctx.item, res);
       this._currentCardSpec = null;
       this._advanceCursor();
     },
 
     _skipFlipCard() {
+      if (this.mode === 'test') return;
       const ctx = this._currentCardSpec;
       document.getElementById('flipOverlay')?.classList.add('hidden');
       this._currentCardSpec = null;
@@ -588,14 +571,12 @@
         GeoAtlas.StorageAdapter.saveMeta(meta);
 
         if (this.mode !== 'theory' && !ctx.mapRevealed) {
-          const res = GeoAtlas.LearningEngine.recordCompositeResult(ctx.item.id, {
+          this._recordResult(ctx.item, {
             mapMistakes: ctx.mapMistakes || 0,
             mapRevealed: false,
             theoryRecalled: true,
             hadFlipCard: false
           });
-          this._tallyGrade(res.grade);
-          this._scheduleAnkiRepeat(ctx.item, res);
         }
       }
 
@@ -644,7 +625,7 @@
     _showResults() {
       this._hideAllSubBars();
       const engine = GeoAtlas.LearningEngine;
-      engine.clearSectionResume(this._getExploreKey());
+      if (this.mode !== 'test') engine.clearSectionResume(this._getExploreKey());
       document.getElementById('trainerHud')?.classList.add('hidden');
       GeoAtlas.MapEngine.clearPool();
       const modal = document.getElementById('resultsModal');
@@ -656,22 +637,36 @@
       setTxt('resWeakCount', this.sessionWeak);
       setTxt('resTotalCount', total);
 
+      const contBtn = document.getElementById('btnResultsContinue');
+      const menuBtn = document.getElementById('btnResultsMenu');
+
+      if (this.mode === 'test') {
+        const pct = total > 0 ? Math.round((this.sessionClean / total) * 100) : 0;
+        const verdict = pct >= 90 ? 'Отлично! Раздел усвоен уверенно.' : pct >= 70 ? 'Хороший результат, но есть небольшие пробелы.' : pct >= 50 ? 'Средний уровень — стоит доучить слабые места.' : 'Нужна дополнительная тренировка по разделу.';
+        setTxt('resultsTitle', `📝 Тест завершён: ${pct}%`);
+        setTxt('resultsSubtitle', `С 1-й попытки: ${this.sessionClean} из ${total}. ${verdict}`);
+        if (contBtn) { contBtn.textContent = '🔁 Пройти тест заново'; contBtn.classList.remove('hidden'); }
+        menuBtn?.classList.remove('btn-primary');
+        if (pct >= 85 && typeof global.confetti === 'function') try { global.confetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } }); } catch (_) {}
+        GeoAtlas.AudioEngine[pct >= 70 ? 'playCelebrate' : 'playClick']();
+        GeoAtlas.TelegramBridge?.hapticNotification(pct >= 70 ? 'success' : 'warning');
+        document.getElementById('resultsUpsellFull')?.classList.add('hidden');
+        modal.classList.remove('hidden');
+        return;
+      }
+
       const sectionItems = this.mode === 'weak'
         ? engine.getWeakItems(engine.meta.scope)
         : engine.filterItems({ moduleId: this.moduleId, submoduleId: this.submoduleId, scope: engine.meta.scope, mapOnly: this.mode === 'learn', theoryOnly: this.mode === 'theory' });
       const rem = sectionItems.filter((it) => !engine.isMastered(it.id)).length;
       const allMastered = sectionItems.length > 0 ? rem === 0 : rem === 0 && this.sessionWeak === 0;
-      const contBtn = document.getElementById('btnResultsContinue');
-      const menuBtn = document.getElementById('btnResultsMenu');
 
       if (allMastered) {
         setTxt('resultsTitle', '🎉 Раздел полностью выучен!');
         setTxt('resultsSubtitle', `Поздравляем! Все ${sectionItems.length || total} объектов переведены в статус «Выучено».`);
         contBtn?.classList.add('hidden');
         menuBtn?.classList.add('btn-primary');
-        if (typeof global.confetti === 'function') {
-          try { global.confetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } }); } catch (_) {}
-        }
+        if (typeof global.confetti === 'function') try { global.confetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } }); } catch (_) {}
         GeoAtlas.AudioEngine.playCelebrate();
         GeoAtlas.TelegramBridge?.hapticNotification('success');
       } else {

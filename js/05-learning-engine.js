@@ -500,7 +500,7 @@
         (moduleId === 'module3' && !submoduleId) ||
         (!moduleId && !submoduleId);
       const pool = this.filterItems({ moduleId, submoduleId, scope, mapOnly: !includeInlineTheory }).filter(
-        (it) => !(skipped[it.id] && GeoAtlas.GeoMath.isOralTheoryItem(it))
+        (it) => mode === 'test' || !(skipped[it.id] && GeoAtlas.GeoMath.isOralTheoryItem(it))
       );
       if (pool.length === 0) return [];
 
