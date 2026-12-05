@@ -274,8 +274,8 @@
           ${primaryHtml ? `<div class="subdeck-btn-list">${primaryHtml}</div>` : ''}
           <button class="module-test-btn btn-shine" data-start-mode="test:${mod.id}" type="button">
             <span class="module-test-btn-main">
-              <span class="module-test-btn-title">📝 Тест по всему разделу</span>
-              <span class="module-test-btn-sub">Все ${stats.total} объектов без повторов · итоговый %</span>
+              <span class="module-test-btn-title">📝 Тест по разделу (30 вопросов)</span>
+              <span class="module-test-btn-sub">${mod.id === 'module1' ? 'Случайная выборка (вкл. 1 материк полностью) · без подсказок' : '30 случайных вопросов без повторов и подсказок · итоговый %'}</span>
             </span>
             <span class="module-test-btn-arrow" aria-hidden="true">→</span>
           </button>

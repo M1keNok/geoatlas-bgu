@@ -56,10 +56,7 @@
     return CATEGORY_LABELS[item.category] || item.categoryLabel || 'Объект';
   }
 
-  function isModuleOralCardCandidate(item) {
-    if (!item) return false;
-    return false;
-  }
+  function isModuleOralCardCandidate() { return false; }
 
   function matchesDeck(it, deckId) {
     if (!deckId) return true;
@@ -391,16 +388,7 @@
     getCategoryLabel,
 
     getState(id) {
-      return (
-        this.states[id] || {
-          status: 'new',
-          reps: 0,
-          lapses: 0,
-          dueStep: 0,
-          lastReviewedAt: 0,
-          weakSpot: null
-        }
-      );
+      return this.states[id] || { status: 'new', reps: 0, lapses: 0, dueStep: 0, lastReviewedAt: 0, weakSpot: null };
     },
 
     isMastered(idOrState) {
@@ -514,11 +502,24 @@
         return limit ? ordered.slice(0, limit) : ordered;
       }
 
-      const shuffled = pool.slice();
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      const shuffle = (arr) => {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+        return a;
+      };
+      if (mode === 'test') {
+        const testCap = Math.min(limit || 30, pool.length);
+        if (moduleId === 'module1' && !submoduleId) {
+          const contIds = ['eurasia', 'africa', 'north_america', 'south_america', 'australia', 'antarctica'];
+          const picked = contIds[Math.floor(Math.random() * contIds.length)];
+          const isCont = (it) => it.id.startsWith(`m1_cape_${picked}_`) || it.id.startsWith(`m1_cont_${picked}_`);
+          const contItems = pool.filter(isCont);
+          const rest = shuffle(pool.filter((it) => !isCont(it))).slice(0, Math.max(0, testCap - contItems.length));
+          return shuffle(contItems.concat(rest));
+        }
+        return shuffle(pool).slice(0, testCap);
       }
+      const shuffled = shuffle(pool);
       return limit ? shuffled.slice(0, limit) : shuffled;
     },
 
@@ -669,14 +670,7 @@
       this.meta.sessionStep = (this.meta.sessionStep || 0) + 1;
       const step = this.meta.sessionStep;
       const prev = this.getState(itemId);
-      const next = {
-        status: 'mastered',
-        reps: Math.max(3, (prev.reps || 0) + 1),
-        lapses: prev.lapses || 0,
-        dueStep: step + 9999,
-        lastReviewedAt: Date.now(),
-        weakSpot: null
-      };
+      const next = { status: 'mastered', reps: Math.max(3, (prev.reps || 0) + 1), lapses: prev.lapses || 0, dueStep: step + 9999, lastReviewedAt: Date.now(), weakSpot: null };
       this.states[itemId] = next;
       if (GeoAtlas.StorageAdapter) {
         GeoAtlas.StorageAdapter.saveStates(this.states);

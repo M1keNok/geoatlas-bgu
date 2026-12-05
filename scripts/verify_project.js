@@ -245,13 +245,18 @@ function run() {
   const firstNonCapeIdx = m1MapQueue.findIndex((i) => i.category !== 'extreme_point');
   assert(firstNonCapeIdx === 21, `All 21 capes must come first in M1 queue (got ${firstNonCapeIdx})`);
 
-  // Verify full-section test queue includes all unique module items once (even skipped/mastered)
+  // Verify 30-item test queue includes 1 full continent in module1 & zero duplicates
   LearningEngine.meta.skippedCards = { m1_oceania_division: true };
   LearningEngine.markMastered('m1_cont_isl_7');
   const m1TestQueue = LearningEngine.buildSessionQueue({ mode: 'test', moduleId: 'module1' });
-  const m1StatsTotal = LearningEngine.getModuleStats('module1', 'full').total;
-  assert.strictEqual(m1TestQueue.length, m1StatsTotal, `M1 test queue covers all ${m1StatsTotal} module1 items without omissions`);
-  assert.strictEqual(new Set(m1TestQueue.map((i) => i.id)).size, m1TestQueue.length, 'M1 test queue has zero duplicate items');
+  assert.strictEqual(m1TestQueue.length, 30, `M1 test queue has 30 items (got ${m1TestQueue.length})`);
+  assert.strictEqual(new Set(m1TestQueue.map((i) => i.id)).size, 30, 'M1 test queue has zero duplicate items');
+  const testIds = new Set(m1TestQueue.map((i) => i.id));
+  const hasFullCont = ['eurasia', 'africa', 'north_america', 'south_america', 'australia', 'antarctica'].some((c) => {
+    const req = reg.module1.items.filter((i) => i.id.startsWith(`m1_cape_${c}_`) || i.id.startsWith(`m1_cont_${c}_`));
+    return req.length >= 5 && req.every((i) => testIds.has(i.id));
+  });
+  assert(hasFullCont, 'M1 30-item test queue must include complete characteristics of at least 1 continent');
   LearningEngine.meta.skippedCards = {};
   delete LearningEngine.states['m1_cont_isl_7'];
   assert(

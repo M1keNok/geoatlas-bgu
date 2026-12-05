@@ -375,6 +375,7 @@
         this._revealObject(item, { triggerFx: false });
         return;
       }
+      if (this.mode === 'test') return;
 
       const rhumb = GeoAtlas.GeoMath.calcCompass8Rhumb(lat, lng, res.targetLat, res.targetLng);
       const compass = document.getElementById('compassBanner');
