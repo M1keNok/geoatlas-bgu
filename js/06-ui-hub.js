@@ -174,20 +174,14 @@
 
       const quickBar = document.getElementById('hubQuickBar');
       if (quickBar) {
-        const weakCnt = GeoAtlas.LearningEngine.getWeakSpotsItems().length;
         quickBar.innerHTML = `
           <button class="hub-quick-btn" data-hub-action="atlas" type="button">🗺 Атлас</button>
-          <button class="hub-quick-btn" data-hub-action="cheatsheet" type="button">📚 Конспект</button>
-          ${weakCnt > 0 ? `<button class="hub-quick-btn is-weak" data-hub-action="weak" type="button">🎯 Слабые места (${weakCnt})</button>` : ''}
         `;
         quickBar.onclick = (e) => {
           const btn = e.target.closest('[data-hub-action]');
           if (!btn) return;
-          const act = btn.getAttribute('data-hub-action');
           GeoAtlas.TelegramBridge?.hapticImpact('light');
-          if (act === 'atlas') GeoAtlas.UIAtlas?.open();
-          else if (act === 'cheatsheet') GeoAtlas.UICheatsheet?.open();
-          else if (act === 'weak') GeoAtlas.UITrainer?.start({ mode: 'weak' });
+          if (btn.getAttribute('data-hub-action') === 'atlas') GeoAtlas.UIAtlas?.open();
         };
       }
 

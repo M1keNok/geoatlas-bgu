@@ -442,7 +442,6 @@
 }
 
 .hub-quick-btn:hover { border-color: var(--border-strong); color: var(--text-main); }
-.hub-quick-btn.is-weak { background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.35); color: #fde68a; }
 
 .subdeck-btn-list {
   display: flex;

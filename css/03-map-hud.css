@@ -352,17 +352,37 @@
   box-shadow: var(--shadow-card);
 }
 
-.atlas-input, .atlas-select {
+.atlas-input {
   background: var(--bg-app);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 7px 11px;
   font-size: 13.5px;
   min-height: 36px;
+  flex: 1 1 180px;
 }
 
-.atlas-input {
-  flex: 1 1 180px;
+.atlas-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--bg-elevated);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239aa3b2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 32px 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  min-height: 38px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.atlas-select:hover {
+  background-color: #1f1f26;
+  border-color: var(--accent);
 }
 
 .atlas-inspector {
@@ -607,6 +627,11 @@ body.is-explore-open .map-controls {
     top: calc(6px + var(--safe-top));
     left: 6px;
     right: 6px;
+  }
+  .atlas-select {
+    min-height: 44px;
+    flex: 1 1 200px;
+    max-width: 100%;
   }
 }
 
