@@ -513,9 +513,11 @@
           const contIds = ['eurasia', 'africa', 'north_america', 'south_america', 'australia', 'antarctica'];
           const picked = contIds[Math.floor(Math.random() * contIds.length)];
           const isCont = (it) => it.id.startsWith(`m1_cape_${picked}_`) || it.id.startsWith(`m1_cont_${picked}_`);
-          const contItems = pool.filter(isCont);
+          const contItems = GeoAtlas.GeoMath.sortItemsBasicToNiche(pool.filter(isCont), null, 0, {
+            submoduleId: 'm1_continents_earth'
+          });
           const rest = shuffle(pool.filter((it) => !isCont(it))).slice(0, Math.max(0, testCap - contItems.length));
-          return shuffle(contItems.concat(rest));
+          return contItems.concat(rest);
         }
         return shuffle(pool).slice(0, testCap);
       }

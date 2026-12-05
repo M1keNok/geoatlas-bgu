@@ -32,7 +32,6 @@
     _activeFocusGroup: null,
     _needsGroupRefit: false,
     _didInitialFit: false,
-    _revealTimer: null,
 
     init() {
       this._bindControls();
@@ -62,6 +61,9 @@
         this._exploreReturnIndex = this.currentIndex;
         this._openExploreStage();
       });
+      byId('compassBanner')?.addEventListener('click', () => {
+        if (this.active && this.awaitingNext && this.revealed) this._advanceCursor();
+      });
       byId('btnSwitchToFull')?.addEventListener('click', () => {
         GeoAtlas.LearningEngine.meta.scope = 'full';
         GeoAtlas.StorageAdapter.saveMeta(GeoAtlas.LearningEngine.meta);
@@ -70,20 +72,19 @@
 
       global.addEventListener('keydown', (e) => {
         if (!this.active) return;
+        if (!byId('tutorialModal')?.classList.contains('hidden') || !byId('cheatsheetModal')?.classList.contains('hidden')) return;
+        const tag = e.target?.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; }
         const flipOverlay = byId('flipOverlay');
         if (flipOverlay && !flipOverlay.classList.contains('hidden')) {
-          const card = byId('flipCard');
-          const isFlipped = card && card.classList.contains('is-flipped');
-          if (e.code === 'Space' || e.key === 'Enter') {
-            e.preventDefault();
-            isFlipped ? this._finishFlip(false) : this._flipCardOpen();
-          } else if (isFlipped && (e.key === '1' || e.key === 'ArrowLeft')) {
-            e.preventDefault(); this._finishFlip(false);
-          } else if (isFlipped && (e.key === '2' || e.key === 'ArrowRight')) {
-            e.preventDefault(); this._finishFlip(true);
-          } else if (e.key === 'Escape') this.exitToHub();
+          const isFlipped = byId('flipCard')?.classList.contains('is-flipped');
+          if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); isFlipped ? this._finishFlip(true) : this._flipCardOpen(); }
+          else if (isFlipped && (e.key === '1' || e.key === 'ArrowLeft')) { e.preventDefault(); this._finishFlip(false); }
+          else if (isFlipped && (e.key === '2' || e.key === 'ArrowRight')) { e.preventDefault(); this._finishFlip(true); }
+          else if (e.key === 'Escape') this.exitToHub();
           return;
         }
+        if (this.awaitingNext && this.revealed && (e.code === 'Space' || e.key === 'Enter')) { e.preventDefault(); this._advanceCursor(); return; }
         const key = e.key.toLowerCase();
         if (e.key === 'Escape') this.exitToHub();
         else if (key === 'm' || key === 'ь') this.markCurrentMastered();
@@ -161,8 +162,12 @@
       this._didInitialFit = false;
     },
 
-    exitToHub() {
-      clearTimeout(this._revealTimer);
+    exitToHub(force = false) {
+      if (!force && this.mode === 'test' && this.currentIndex > 0 && this.currentIndex < this.queue.length) {
+        const msg = 'Выйти из теста? Результат текущей попытки будет потерян.';
+        if (GeoAtlas.TelegramBridge?.confirm(msg, (ok) => { if (ok) this.exitToHub(true); })) return;
+        if (typeof global.confirm === 'function' && !global.confirm(msg)) return;
+      }
       this.active = false;
       this.inExploreStage = false;
       this._exploreReturnIndex = null;
@@ -181,7 +186,8 @@
 
     _hideAllSubBars() {
       GeoAtlas.UIExplore?.close();
-      document.getElementById('compassBanner')?.classList.add('hidden');
+      const cb = document.getElementById('compassBanner');
+      if (cb) { cb.classList.add('hidden'); cb.classList.remove('is-clickable'); }
     },
 
     _openExploreStage() {
@@ -240,8 +246,9 @@
     },
 
     _updateMissDots(count) {
-      const dots = document.querySelectorAll('#hudMissDots .miss-dot');
-      dots.forEach((d, idx) => d.classList.toggle('is-used', idx < count));
+      const wrap = document.getElementById('hudMissDots');
+      if (wrap) wrap.setAttribute('aria-label', `Осталось попыток: ${Math.max(0, 3 - count)} из 3`);
+      document.querySelectorAll('#hudMissDots .miss-dot').forEach((d, idx) => d.classList.toggle('is-used', idx < count));
     },
 
     _presentItem(item) {
@@ -323,11 +330,7 @@
     _handleMapClick(lat, lng, zoom, clickedItem = null) {
       if (!this.active || this.inExploreStage || this.mode === 'theory') return;
       if (this.awaitingNext) {
-        if (this._revealTimer) {
-          clearTimeout(this._revealTimer);
-          this._revealTimer = null;
-          this._advanceCursor();
-        }
+        if (this.revealed) this._advanceCursor();
         return;
       }
       const item = this._currentItem();
@@ -388,13 +391,7 @@
     revealCurrent() {
       const item = this._currentItem();
       if (!item || this.inExploreStage) return;
-      if (this.awaitingNext && this._revealTimer) {
-        clearTimeout(this._revealTimer);
-        this._revealTimer = null;
-        this._advanceCursor();
-        return;
-      }
-      if (this.awaitingNext) return;
+      if (this.awaitingNext) { if (this.revealed) this._advanceCursor(); return; }
       this._revealObject(item, { triggerFx: true });
     },
 
@@ -405,40 +402,25 @@
         GeoAtlas.AudioEngine.playMiss();
         GeoAtlas.TelegramBridge?.hapticNotification('error');
       }
-
       if (!GeoAtlas.GeoMath.isOralTheoryItem(item)) {
-        GeoAtlas.MapEngine.drawItemShape(GeoAtlas.MapEngine.trainerGroup, item, {
-          highlight: true,
-          showLabel: true
-        });
+        GeoAtlas.MapEngine.drawItemShape(GeoAtlas.MapEngine.trainerGroup, item, { highlight: true, showLabel: true });
         GeoAtlas.MapEngine.fitItem(item, 5);
         if (this._activeFocusGroup) this._needsGroupRefit = true;
       }
-
-      this._recordResult(item, {
-        mapMistakes: 3,
-        mapRevealed: true,
-        theoryRecalled: true,
-        hadFlipCard: false
-      });
-
+      this._recordResult(item, { mapMistakes: 3, mapRevealed: true, theoryRecalled: true, hadFlipCard: false });
       const compass = document.getElementById('compassBanner');
       if (compass) {
-        compass.textContent = this.mode === 'test'
-          ? `📍 ${item.name} · не засчитано`
-          : `📍 ${item.name} · добавлено в повторение`;
+        const suffix = this.mode === 'test' ? 'не засчитано' : 'добавлено в повторение';
+        compass.textContent = `📍 ${item.name} (${suffix}) · нажмите для продолжения →`;
         compass.classList.remove('hidden');
+        compass.classList.add('is-clickable');
       }
-      clearTimeout(this._revealTimer);
-      this._revealTimer = setTimeout(() => {
-        this._revealTimer = null;
-        if (this.active) this._advanceCursor();
-      }, 1700);
     },
 
     markCurrentMastered() {
       const item = this._currentItem();
       if (!item || this.inExploreStage || this.awaitingNext || this.mode === 'test') return;
+      const prev = GeoAtlas.LearningEngine.states[item.id] ? Object.assign({}, GeoAtlas.LearningEngine.states[item.id]) : null;
       GeoAtlas.AudioEngine.playSuccess();
       GeoAtlas.TelegramBridge?.hapticNotification('success');
       GeoAtlas.LearningEngine.markMastered(item.id);
@@ -446,7 +428,12 @@
       for (let i = this.queue.length - 1; i > this.currentIndex; i--) {
         if (this.queue[i]?.id === item.id) this.queue.splice(i, 1);
       }
-      GeoAtlas.App?.showToast?.(`✓ ${item.name} — отмечено как выученное`);
+      GeoAtlas.App?.showToast?.(`✓ ${item.name} — отмечено как выученное`, () => {
+        if (prev) GeoAtlas.LearningEngine.states[item.id] = prev;
+        else delete GeoAtlas.LearningEngine.states[item.id];
+        GeoAtlas.StorageAdapter?.saveStates(GeoAtlas.LearningEngine.states);
+        GeoAtlas.UIHub?.render();
+      });
       this._advanceCursor();
     },
 
@@ -516,13 +503,22 @@
       document.querySelectorAll('.flip-skip-btn, .flip-skip-hint').forEach((el) =>
         el.classList.toggle('hidden', this.mode === 'test')
       );
+      this._syncFlipFaces(!!mapRevealed);
       overlay.classList.remove('hidden');
+    },
+
+    _syncFlipFaces(isFlipped) {
+      const f = document.querySelector('#flipCard .flip-face-front');
+      const b = document.querySelector('#flipCard .flip-face-back');
+      if (f) { f.inert = isFlipped; f.setAttribute('aria-hidden', isFlipped ? 'true' : 'false'); }
+      if (b) { b.inert = !isFlipped; b.setAttribute('aria-hidden', isFlipped ? 'false' : 'true'); }
     },
 
     _flipCardOpen() {
       const card = document.getElementById('flipCard');
       if (card) {
         card.classList.add('is-flipped');
+        this._syncFlipFaces(true);
         GeoAtlas.AudioEngine.playFlip();
         GeoAtlas.TelegramBridge?.hapticImpact('light');
       }
@@ -583,7 +579,11 @@
 
       GeoAtlas.AudioEngine.playClick();
       GeoAtlas.TelegramBridge?.hapticSelection();
-      GeoAtlas.App?.showToast('Карточка отключена навсегда для этого объекта');
+      const skippedId = ctx?.item?.id;
+      GeoAtlas.App?.showToast('Карточка отключена для этого объекта', skippedId ? () => {
+        delete GeoAtlas.LearningEngine.meta.skippedCards[skippedId];
+        GeoAtlas.StorageAdapter?.saveMeta(GeoAtlas.LearningEngine.meta);
+      } : null);
       this._advanceCursor();
     },
 

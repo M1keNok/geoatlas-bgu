@@ -118,8 +118,12 @@
       if (this.map) this.map.zoomOut();
     },
 
+    _animOpt() {
+      return !(GeoAtlas.MotionFX && GeoAtlas.MotionFX.prefersReduced());
+    },
+
     resetWorldView() {
-      if (this.map) this.map.setView([24, 25], 2.5, { animate: true });
+      if (this.map) this.map.setView([24, 25], 2.5, { animate: this._animOpt() });
     },
 
     setLayer(layerId) {
@@ -128,6 +132,7 @@
       const def = LAYER_DEFS[layerId] || LAYER_DEFS.esri_phys;
       this.currentLayerId = def.id;
       this._tileErrorCount = 0;
+      this._offlineActive = false;
 
       if (this.activeTileLayer) {
         this.map.removeLayer(this.activeTileLayer);
@@ -148,6 +153,19 @@
         maxNativeZoom: def.maxNativeZoom,
         maxZoom: def.maxZoom,
         noWrap: false
+      });
+      this.activeTileLayer.on('tileerror', () => {
+        this._tileErrorCount += 1;
+        if (this._tileErrorCount >= 4 && !this._offlineActive) {
+          this._offlineActive = true;
+          if (this.activeTileLayer) {
+            this.map.removeLayer(this.activeTileLayer);
+            this.activeTileLayer = null;
+          }
+          mapEl.classList.add('map-vector-bg');
+          this._renderVectorBase(L);
+          if (typeof this._onOfflineFallback === 'function') this._onOfflineFallback(this.currentLayerId);
+        }
       });
       this.activeTileLayer.addTo(this.map);
     },

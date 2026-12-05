@@ -2,17 +2,17 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#09090b" />
   <title>Номенклатура ОЗ — Интерактивный атлас</title>
   <link rel="icon" type="image/png" href="vendor/icon-192.png" />
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="vendor/leaflet.css" />
-  <link rel="stylesheet" href="css/01-tokens-daisy.css?v=10.13" />
-  <link rel="stylesheet" href="css/02-kokonut-hub.css?v=10.13" />
-  <link rel="stylesheet" href="css/03-map-hud.css?v=10.13" />
-  <link rel="stylesheet" href="css/04-flipcard-modals.css?v=10.13" />
+  <link rel="stylesheet" href="css/01-tokens-daisy.css?v=10.16" />
+  <link rel="stylesheet" href="css/02-kokonut-hub.css?v=10.16" />
+  <link rel="stylesheet" href="css/03-map-hud.css?v=10.16" />
+  <link rel="stylesheet" href="css/04-flipcard-modals.css?v=10.16" />
 </head>
 <body>
 
@@ -40,6 +40,7 @@
             <div id="overallBar" class="progress-fill" style="width: 0%;"></div>
           </div>
         </div>
+        <div id="hubQuickBar" class="hub-quick-bar"></div>
       </section>
 
       <!-- Map Nomenclature + Per-Module Oral Theory Bento Grid -->
@@ -54,7 +55,7 @@
 
   <!-- 2. FULLSCREEN MAP STAGE -->
   <section id="mapStage" class="map-stage hidden">
-    <div id="mapCanvas"></div>
+    <div id="mapCanvas" role="region" aria-label="Интерактивная карта мира"></div>
 
     <!-- Trainer HUD -->
     <div id="trainerHud" class="trainer-hud hidden">
@@ -86,7 +87,7 @@
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </button>
       </div>
-      <div id="compassBanner" class="compass-banner hidden">🧭 Ищите северо-восточнее</div>
+      <div id="compassBanner" class="compass-banner hidden" aria-live="polite">🧭 Ищите северо-восточнее</div>
     </div>
 
     <!-- Module / Theme Overview & Search Bar -->
@@ -102,7 +103,7 @@
         </div>
       </div>
       <div class="explore-search-row">
-        <input id="exploreSearchInput" class="explore-search-input" type="search" placeholder="Поиск по названию, региону, эпохе..." />
+        <input id="exploreSearchInput" class="explore-search-input" type="search" placeholder="Поиск по названию, региону, эпохе..." aria-label="Поиск объектов в разделе" />
         <button id="btnExploreZonesToggle" class="btn explore-zones-btn hidden" type="button" aria-pressed="false">🗺 Зоны на карте</button>
       </div>
       <div id="exploreOrogenyBar" class="explore-orogeny-bar hidden"></div>
@@ -113,8 +114,8 @@
     <div id="atlasHud" class="atlas-hud hidden">
       <div class="atlas-bar">
         <button id="btnExitAtlas" class="btn btn-sm" type="button">← В меню</button>
-        <input id="atlasSearchInput" class="atlas-input" type="search" placeholder="Поиск по названию, региону, эпохе..." />
-        <select id="atlasModuleFilter" class="atlas-select">
+        <input id="atlasSearchInput" class="atlas-input" type="search" placeholder="Поиск по названию, региону, эпохе..." aria-label="Поиск объектов в атласе" />
+        <select id="atlasModuleFilter" class="atlas-select" aria-label="Фильтр по разделу">
           <option value="module1" selected>Модуль 1 · Берега, острова, мысы</option>
           <option value="module2">Модуль 2 · Рельеф</option>
           <option value="module3">Модуль 3 · Мировой океан</option>
@@ -130,7 +131,7 @@
     <aside id="atlasInspector" class="atlas-inspector hidden">
       <div class="hud-top-row">
         <span id="inspBadge" class="badge badge-accent">Категория</span>
-        <button id="btnCloseInspector" class="btn btn-sm btn-ghost" type="button">✕</button>
+        <button id="btnCloseInspector" class="btn btn-sm btn-ghost" type="button" aria-label="Закрыть инспектор">✕</button>
       </div>
       <h3 id="inspTitle" class="flip-item-title">Название</h3>
       <div id="inspDetails" class="flip-facts"></div>
@@ -151,7 +152,7 @@
   </section>
 
   <!-- 3. BINARY 3D FLIP CARD OVERLAY -->
-  <div id="flipOverlay" class="flip-overlay hidden">
+  <div id="flipOverlay" class="flip-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="flipItemTitleFront">
     <button id="btnFlipExitToMenu" class="btn btn-sm flip-exit-btn" type="button">← В меню</button>
     <div class="flip-scene">
       <div id="flipCard" class="flip-card">
@@ -165,7 +166,7 @@
           <p id="flipPromptFront" class="flip-prompt">Вспомните ключевой факт</p>
           <div class="flip-front-actions">
             <button id="btnFlipShowAnswer" class="btn btn-primary btn-lg btn-shine" type="button">Показать ответ (Пробел)</button>
-            <button id="btnFlipSkipFront" class="btn btn-lg flip-skip-btn" type="button">⏭ Не спрашивать характеристику для этого объекта</button>
+            <button id="btnFlipSkipFront" class="btn flip-skip-btn" type="button">⏭ Не спрашивать характеристику для этого объекта</button>
             <div class="flip-skip-hint">После нажатия эта карточка больше никогда не появится для данного объекта</div>
           </div>
         </div>
@@ -183,7 +184,7 @@
           <div id="flipBinaryActions" class="flip-binary-actions">
             <button id="btnFlipForgot" class="btn btn-danger btn-lg" type="button">❌ Не назвал</button>
             <button id="btnFlipRemembered" class="btn btn-primary btn-lg" type="button">✅ Вспомнил</button>
-            <button id="btnFlipSkipBack" class="btn btn-lg flip-skip-btn flip-skip-wide" type="button">⏭ Не спрашивать характеристику для этого объекта</button>
+            <button id="btnFlipSkipBack" class="btn flip-skip-btn flip-skip-wide" type="button">⏭ Не спрашивать характеристику для этого объекта</button>
             <div class="flip-skip-hint flip-skip-wide">После нажатия эта карточка больше никогда не появится для данного объекта</div>
           </div>
           <div id="flipContinueAction" class="hidden">
@@ -195,21 +196,21 @@
   </div>
 
   <!-- 4. CHEATSHEET MODAL ("Конспект-шпаргалка") -->
-  <div id="cheatsheetModal" class="modal-backdrop hidden">
+  <div id="cheatsheetModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Конспект-шпаргалка по программе ОЗ">
     <div class="modal-panel is-wide">
       <div class="modal-header">
         <div class="modal-title">📚 Конспект-шпаргалка по программе ОЗ</div>
-        <button id="btnCloseCheatsheet" class="btn btn-sm btn-ghost" type="button">✕</button>
+        <button id="btnCloseCheatsheet" class="btn btn-sm btn-ghost" type="button" aria-label="Закрыть конспект">✕</button>
       </div>
       <div class="modal-body">
         <div class="hud-top-row" style="flex-wrap: wrap;">
-          <div id="cheatsheetTabs" class="cheatsheet-tabs">
+          <div id="cheatsheetTabs" class="cheatsheet-tabs" role="tablist">
             <button class="seg-btn is-active" data-tab="module1" type="button">1 · Берега и Земля</button>
             <button class="seg-btn" data-tab="module2" type="button">2 · Рельеф</button>
             <button class="seg-btn" data-tab="module3" type="button">3 · Океан</button>
             <button class="seg-btn" data-tab="module4" type="button">4 · Воды суши</button>
           </div>
-          <input id="cheatsheetSearch" class="atlas-input" type="search" placeholder="Быстрый поиск по шпаргалке..." style="max-width: 280px;" />
+          <input id="cheatsheetSearch" class="atlas-input" type="search" placeholder="Быстрый поиск по шпаргалке..." aria-label="Поиск по шпаргалке" style="max-width: 280px;" />
         </div>
         <div class="cheatsheet-table-wrap">
           <table class="cheatsheet-table">
@@ -222,11 +223,11 @@
   </div>
 
   <!-- 6. SESSION RESULTS MODAL -->
-  <div id="resultsModal" class="modal-backdrop hidden">
+  <div id="resultsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultsTitle">
     <div class="modal-panel">
       <div class="modal-header">
         <div id="resultsTitle" class="modal-title">Сессия завершена</div>
-        <button id="btnCloseResults" class="btn btn-sm btn-ghost" type="button">✕</button>
+        <button id="btnCloseResults" class="btn btn-sm btn-ghost" type="button" aria-label="Закрыть итоги">✕</button>
       </div>
       <div class="modal-body">
         <p id="resultsSubtitle" class="hub-subtitle" style="margin: 0;"></p>
@@ -263,17 +264,17 @@
   </div>
 
   <!-- TOAST -->
-  <div id="toastPill" class="toast-pill hidden">
+  <div id="toastPill" class="toast-pill hidden" role="status" aria-live="polite">
     <span id="toastText">Сообщение</span>
     <button id="toastUndoBtn" class="btn btn-sm btn-amber hidden" type="button">Вернуть</button>
   </div>
 
   <!-- 7. FIRST-RUN TRAINER TUTORIAL MODAL -->
-  <div id="tutorialModal" class="modal-backdrop hidden">
+  <div id="tutorialModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Как проходить тренировку">
     <div class="modal-panel tutorial-panel">
       <div class="modal-header">
         <div class="modal-title">🎓 Как проходить тренировку</div>
-        <button id="btnCloseTutorial" class="btn btn-sm btn-ghost" type="button">✕</button>
+        <button id="btnCloseTutorial" class="btn btn-sm btn-ghost" type="button" aria-label="Закрыть обучение">✕</button>
       </div>
       <div class="modal-body tutorial-body">
         <div class="tutorial-lead">
@@ -323,18 +324,18 @@
   <script src="vendor/world_vector.js"></script>
   <script src="desktop_boost.js"></script>
 
-  <script src="data/data_module1.js?v=10.13"></script>
-  <script src="data/data_module2.js?v=10.13"></script>
-  <script src="data/data_module3.js?v=10.13"></script>
-  <script src="data/data_module4.js?v=10.13"></script>
+  <script src="data/data_module1.js?v=10.16"></script>
+  <script src="data/data_module2.js?v=10.16"></script>
+  <script src="data/data_module3.js?v=10.16"></script>
+  <script src="data/data_module4.js?v=10.16"></script>
 
-  <script defer src="js/01-motion-audio.js?v=10.13"></script>
-  <script defer src="js/02-storage.js?v=10.13"></script>
-  <script defer src="js/03-geo-math.js?v=10.13"></script>
-  <script defer src="js/04-map-engine.js?v=10.13"></script>
-  <script defer src="js/05-learning-engine.js?v=10.14"></script>
-  <script defer src="js/06-ui-hub.js?v=10.14"></script>
-  <script defer src="js/07-ui-trainer.js?v=10.14"></script>
-  <script defer src="js/08-ui-atlas-cheatsheet.js?v=10.13"></script>
+  <script defer src="js/01-motion-audio.js?v=10.16"></script>
+  <script defer src="js/02-storage.js?v=10.16"></script>
+  <script defer src="js/03-geo-math.js?v=10.16"></script>
+  <script defer src="js/04-map-engine.js?v=10.16"></script>
+  <script defer src="js/05-learning-engine.js?v=10.16"></script>
+  <script defer src="js/06-ui-hub.js?v=10.16"></script>
+  <script defer src="js/07-ui-trainer.js?v=10.16"></script>
+  <script defer src="js/08-ui-atlas-cheatsheet.js?v=10.16"></script>
 </body>
 </html>

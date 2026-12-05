@@ -50,6 +50,7 @@
       if (btn) {
         const on = GeoAtlas.LearningEngine.meta.showLabelsInAtlas;
         btn.textContent = on ? '🏷 Подписи: ВКЛ' : '🏷 Подписи: ВЫКЛ';
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       }
     },
 
@@ -169,6 +170,10 @@
         this.query = e.target.value.trim().toLowerCase();
         this.render();
       });
+      document.addEventListener('keydown', (e) => {
+        const m = document.getElementById('cheatsheetModal');
+        if (e.key === 'Escape' && m && !m.classList.contains('hidden')) this.close();
+      });
     },
 
     open(defaultTab = null) {
@@ -224,7 +229,7 @@
       tbody.innerHTML = items
         .map((it) => {
           const mapBtn = !GeoAtlas.GeoMath.isOralTheoryItem(it)
-            ? `<button class="btn btn-sm btn-ghost" data-jump-id="${it.id}" type="button">🎯</button>`
+            ? `<button class="btn btn-sm btn-ghost" data-jump-id="${it.id}" type="button" aria-label="Показать на карте: ${it.name}">🎯</button>`
             : '—';
           const card = it.ankiCard || {};
           const summary = card.backMainAnswer || it.locationDesc || '—';
@@ -444,6 +449,7 @@
       GeoAtlas.MapEngine.setMapClickHandler(null);
       this.render({ fit: true });
       const bar = document.getElementById('exploreBar');
+      document.body?.classList?.add('is-explore-open');
       if (bar) {
         bar.classList.remove('hidden');
         GeoAtlas.MotionFX?.reveal(bar);
@@ -453,6 +459,7 @@
     close() {
       this.active = false;
       this.showZones = false;
+      document.body?.classList?.remove('is-explore-open');
       document.getElementById('exploreBar')?.classList.add('hidden');
       GeoAtlas.MapEngine.clearOrogenyZones();
     },

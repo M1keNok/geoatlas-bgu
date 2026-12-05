@@ -159,6 +159,7 @@
       if (btnMute) {
         btnMute.innerHTML = meta.muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
         btnMute.classList.toggle('is-off', Boolean(meta.muted));
+        btnMute.setAttribute('aria-pressed', meta.muted ? 'false' : 'true');
         btnMute.title = meta.muted ? 'Звук: ВЫКЛ' : 'Звук: ВКЛ';
       }
       const btnHaptic = document.getElementById('btnHapticToggle');
@@ -166,9 +167,29 @@
         const hapticsOn = meta.haptics !== false;
         btnHaptic.innerHTML = hapticsOn ? SVG_HAPTIC_ON : SVG_HAPTIC_OFF;
         btnHaptic.classList.toggle('is-off', !hapticsOn);
+        btnHaptic.setAttribute('aria-pressed', hapticsOn ? 'true' : 'false');
         btnHaptic.title = hapticsOn ? 'Вибрация: ВКЛ' : 'Вибрация: ВЫКЛ';
       }
       this._renderSyncStatus(GeoAtlas.StorageAdapter?.getSyncStatus?.() || 'local');
+
+      const quickBar = document.getElementById('hubQuickBar');
+      if (quickBar) {
+        const weakCnt = GeoAtlas.LearningEngine.getWeakSpotsItems().length;
+        quickBar.innerHTML = `
+          <button class="hub-quick-btn" data-hub-action="atlas" type="button">🗺 Атлас</button>
+          <button class="hub-quick-btn" data-hub-action="cheatsheet" type="button">📚 Конспект</button>
+          ${weakCnt > 0 ? `<button class="hub-quick-btn is-weak" data-hub-action="weak" type="button">🎯 Слабые места (${weakCnt})</button>` : ''}
+        `;
+        quickBar.onclick = (e) => {
+          const btn = e.target.closest('[data-hub-action]');
+          if (!btn) return;
+          const act = btn.getAttribute('data-hub-action');
+          GeoAtlas.TelegramBridge?.hapticImpact('light');
+          if (act === 'atlas') GeoAtlas.UIAtlas?.open();
+          else if (act === 'cheatsheet') GeoAtlas.UICheatsheet?.open();
+          else if (act === 'weak') GeoAtlas.UITrainer?.start({ mode: 'weak' });
+        };
+      }
 
       const overall = GeoAtlas.LearningEngine.getOverallStats('full');
       const pctEl = document.getElementById('overallPct');
@@ -216,20 +237,20 @@
           const activePct = Math.min(100, Math.round(((ds.mastered + ds.learning) / ds.total) * 100));
           const chipsHtml =
             ds.mastered >= ds.total
-              ? `<span class="sc-chip sc-done">✓ Все ${ds.total} выучены</span>`
+              ? `<span class="sc-chip sc-done">✓ Выучено</span>`
               : [
-                  `<span class="sc-chip sc-done">✓ Выучено: ${ds.mastered}</span>`,
+                  ds.mastered > 0 ? `<span class="sc-chip sc-done">✓ Выучено: ${ds.mastered}</span>` : '',
                   ds.learning > 0 ? `<span class="sc-chip sc-learn">🔁 В процессе: ${ds.learning}</span>` : '',
-                  fresh > 0 ? `<span class="sc-chip sc-new">• Новых: ${fresh}</span>` : ''
+                  ds.mastered === 0 && ds.learning === 0 ? '' : fresh > 0 ? `<span class="sc-chip sc-new">Новых: ${fresh}</span>` : ''
                 ]
                   .filter(Boolean)
                   .join('');
           return `
-            <button class="subdeck-btn btn-shine" ${attr} type="button">
+            <button class="subdeck-btn" ${attr} type="button">
               <span class="subdeck-btn-main">
                 <span class="subdeck-btn-title">${badgePrefix}${deck.title}</span>
                 ${hint ? `<span class="subdeck-btn-sub">${hint}</span>` : ''}
-                <span class="subdeck-counters">${chipsHtml}</span>
+                ${chipsHtml ? `<span class="subdeck-counters">${chipsHtml}</span>` : ''}
                 <span class="subdeck-mini-track" aria-hidden="true">
                   <span class="subdeck-mini-learn" style="width:${activePct}%"></span>
                   <span class="subdeck-mini-done" style="width:${donePct}%"></span>
@@ -271,14 +292,14 @@
               <div class="progress-fill" style="width: ${stats.pct}%;"></div>
             </div>
           </div>
-          ${primaryHtml ? `<div class="subdeck-btn-list">${primaryHtml}</div>` : ''}
           <button class="module-test-btn btn-shine" data-start-mode="test:${mod.id}" type="button">
             <span class="module-test-btn-main">
-              <span class="module-test-btn-title">📝 Тест по разделу (30 вопросов)</span>
-              <span class="module-test-btn-sub">${mod.id === 'module1' ? 'Случайная выборка (вкл. 1 материк полностью) · без подсказок' : '30 случайных вопросов без повторов и подсказок · итоговый %'}</span>
+              <span class="module-test-btn-title">📝 Тест по разделу</span>
+              <span class="module-test-btn-sub">${mod.id === 'module1' ? 'Сначала 1 материк полностью, далее случайные объекты · без подсказок' : 'Случайные объекты без повторов и подсказок · итоговый %'}</span>
             </span>
             <span class="module-test-btn-arrow" aria-hidden="true">→</span>
           </button>
+          ${primaryHtml ? `<div class="subdeck-btn-list">${primaryHtml}</div>` : ''}
         `;
 
         grid.appendChild(card);

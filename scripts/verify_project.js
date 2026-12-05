@@ -251,12 +251,11 @@ function run() {
   const m1TestQueue = LearningEngine.buildSessionQueue({ mode: 'test', moduleId: 'module1' });
   assert.strictEqual(m1TestQueue.length, 30, `M1 test queue has 30 items (got ${m1TestQueue.length})`);
   assert.strictEqual(new Set(m1TestQueue.map((i) => i.id)).size, 30, 'M1 test queue has zero duplicate items');
-  const testIds = new Set(m1TestQueue.map((i) => i.id));
-  const hasFullCont = ['eurasia', 'africa', 'north_america', 'south_america', 'australia', 'antarctica'].some((c) => {
+  const contMatch = ['eurasia', 'africa', 'north_america', 'south_america', 'australia', 'antarctica'].find((c) => {
     const req = reg.module1.items.filter((i) => i.id.startsWith(`m1_cape_${c}_`) || i.id.startsWith(`m1_cont_${c}_`));
-    return req.length >= 5 && req.every((i) => testIds.has(i.id));
+    return req.length >= 5 && m1TestQueue.slice(0, req.length).every((i) => i.id.startsWith(`m1_cape_${c}_`) || i.id.startsWith(`m1_cont_${c}_`));
   });
-  assert(hasFullCont, 'M1 30-item test queue must include complete characteristics of at least 1 continent');
+  assert(contMatch, 'M1 30-item test queue starts with complete contiguous block of 1 continent');
   LearningEngine.meta.skippedCards = {};
   delete LearningEngine.states['m1_cont_isl_7'];
   assert(

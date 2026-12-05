@@ -99,6 +99,10 @@
   transform: rotateY(180deg);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .flip-card { transition: none; }
+}
+
 .flip-face {
   grid-area: 1 / 1;
   backface-visibility: hidden;
@@ -193,21 +197,23 @@
 }
 
 .flip-skip-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border-strong);
-  color: var(--text-secondary);
-  font-size: 13px;
-  min-height: 40px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  min-height: 36px;
   height: auto;
-  padding: 8px 14px;
+  padding: 6px 10px;
   white-space: normal;
   line-height: 1.35;
   text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .flip-skip-btn:hover {
-  background: rgba(255, 255, 255, 0.11);
-  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
 }
 
 .flip-skip-wide {
@@ -215,43 +221,11 @@
 }
 
 .flip-skip-hint {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   text-align: center;
   line-height: 1.3;
   margin-top: -3px;
-}
-
-/* Custom Preset Settings Grid */
-.settings-module-block {
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--bg-app);
-  border: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.settings-checks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 8px;
-}
-
-.check-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.check-item input {
-  accent-color: var(--accent);
-  width: 16px;
-  height: 16px;
 }
 
 /* Cheatsheet Modal */
@@ -272,6 +246,8 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .cheatsheet-table th {
@@ -428,7 +404,11 @@
     right: 10px;
     min-height: 38px;
   }
-  .flip-face {
+  @media (prefers-reduced-motion: reduce) {
+  .flip-card { transition: none; }
+}
+
+.flip-face {
     padding: 16px;
     max-height: calc(100dvh - 84px - var(--safe-top) - var(--safe-bottom));
     overflow-y: auto;
@@ -453,7 +433,11 @@
   .modal-panel {
     max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bottom));
   }
-  .flip-face {
+  @media (prefers-reduced-motion: reduce) {
+  .flip-card { transition: none; }
+}
+
+.flip-face {
     padding: 12px 16px;
     max-height: calc(100dvh - 54px - var(--safe-top) - var(--safe-bottom));
     overflow-y: auto;
@@ -474,9 +458,9 @@
 .sc-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
   background: rgba(255, 255, 255, 0.06);
@@ -530,11 +514,6 @@
 }
 
 .module-stats-detail {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
-}
-
-.hidden.hidden,
-[hidden] {
-  display: none;
 }
