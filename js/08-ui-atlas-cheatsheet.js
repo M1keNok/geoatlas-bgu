@@ -11,27 +11,81 @@
     selectedId: null,
     filterMod: 'module1',
     searchQuery: '',
+    listOpen: false,
+    _mapItems: [],
+
+    _norm(s) {
+      return String(s || '').toLowerCase().replace(/ё/g, 'е');
+    },
+
+    _fitPad() {
+      const mobile = typeof global.innerWidth === 'number' && global.innerWidth <= 640;
+      return mobile ? { tl: [24, 128], br: [24, 220] } : null;
+    },
 
     init() {
       const byId = (id) => document.getElementById(id);
 
       byId('btnExitAtlas')?.addEventListener('click', () => this.exitToHub());
-      byId('btnCloseInspector')?.addEventListener('click', () => {
-        this.selectedId = null;
-        GeoAtlas.TelegramBridge?.hapticSelection();
-        byId('atlasInspector')?.classList.add('hidden');
-        this.renderMapMarkers();
+      byId('btnCloseInspector')?.addEventListener('click', () => this.closeInspector());
+      byId('btnInspPrev')?.addEventListener('click', () => this._stepSelection(-1));
+      byId('btnInspNext')?.addEventListener('click', () => this._stepSelection(1));
+      byId('btnInspZoom')?.addEventListener('click', () => {
+        const it = this.selectedId ? GeoAtlas.LearningEngine.itemById.get(this.selectedId) : null;
+        if (it) GeoAtlas.MapEngine.fitItem(it, 6, this._fitPad());
       });
 
-      byId('atlasSearchInput')?.addEventListener('input', (e) => {
-        this.searchQuery = e.target.value.trim().toLowerCase();
+      const searchEl = byId('atlasSearchInput');
+      searchEl?.addEventListener('input', (e) => {
+        this.searchQuery = this._norm(e.target.value.trim());
+        this.listOpen = !!this.searchQuery;
+        this._syncSearchUi();
         this.renderMapMarkers();
+        this.renderResultsList();
+      });
+      searchEl?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const matches = this._getSearchMatches();
+          if (matches.length) {
+            e.preventDefault();
+            this.selectItem(matches[0], true);
+            this.setListOpen(false);
+            searchEl.blur();
+          }
+        } else if (e.key === 'Escape') {
+          this.setListOpen(false);
+          searchEl.blur();
+        }
+      });
+      byId('btnAtlasClearSearch')?.addEventListener('click', () => {
+        if (searchEl) searchEl.value = '';
+        this.searchQuery = '';
+        this.listOpen = false;
+        this._syncSearchUi();
+        this.renderMapMarkers();
+        this.renderResultsList();
+      });
+      byId('btnAtlasListToggle')?.addEventListener('click', () => {
+        this.setListOpen(!this.listOpen);
+        GeoAtlas.TelegramBridge?.hapticSelection();
+      });
+      byId('btnCloseAtlasResults')?.addEventListener('click', () => this.setListOpen(false));
+
+      byId('atlasResultsList')?.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-atlas-id]');
+        if (!row) return;
+        const it = GeoAtlas.LearningEngine.itemById.get(row.getAttribute('data-atlas-id'));
+        if (!it) return;
+        this.selectItem(it, true);
+        this.setListOpen(false);
+        byId('atlasSearchInput')?.blur();
       });
 
       byId('atlasModuleFilter')?.addEventListener('change', (e) => {
         this.filterMod = e.target.value;
         GeoAtlas.MapEngine.drawSpecialOverlays(this.filterMod === 'all' || this.filterMod === 'module1');
         this.renderMapMarkers();
+        if (this.listOpen) this.renderResultsList();
       });
 
       byId('btnAtlasLabelsToggle')?.addEventListener('click', () => {
@@ -45,6 +99,23 @@
       byId('btnAtlasCheatsheet')?.addEventListener('click', () => GeoAtlas.UICheatsheet.open());
     },
 
+    _syncSearchUi() {
+      document.getElementById('btnAtlasClearSearch')?.classList.toggle('hidden', !this.searchQuery);
+      const panel = document.getElementById('atlasResultsPanel');
+      if (panel) panel.classList.toggle('hidden', !this.listOpen);
+      const btn = document.getElementById('btnAtlasListToggle');
+      if (btn) {
+        btn.classList.toggle('is-active', this.listOpen);
+        btn.setAttribute('aria-expanded', this.listOpen ? 'true' : 'false');
+      }
+    },
+
+    setListOpen(open) {
+      this.listOpen = !!open;
+      this._syncSearchUi();
+      if (this.listOpen) this.renderResultsList();
+    },
+
     _syncLabelToggle() {
       const btn = document.getElementById('btnAtlasLabelsToggle');
       if (btn) {
@@ -56,13 +127,25 @@
 
     open(focusItemId = null) {
       this.active = true;
+      this.listOpen = false;
       GeoAtlas.UIHub.hide();
       document.getElementById('trainerHud')?.classList.add('hidden');
       document.getElementById('atlasHud')?.classList.remove('hidden');
       this._syncLabelToggle();
+      this._syncSearchUi();
 
       GeoAtlas.MapEngine.clearTrainer();
-      GeoAtlas.MapEngine.setMapClickHandler(null);
+      GeoAtlas.MapEngine.setMapClickHandler((lat, lng) => {
+        const isTouch = typeof global.matchMedia === 'function' && global.matchMedia('(pointer: coarse)').matches;
+        const hit = GeoAtlas.MapEngine.findNearestAtlasItem(lat, lng, this._mapItems, isTouch ? 40 : 28);
+        if (hit) this.selectItem(hit, false);
+        else this.closeInspector();
+      });
+      GeoAtlas.MapEngine.setViewChangeHandler(() => {
+        if (this.active && GeoAtlas.LearningEngine.meta.showLabelsInAtlas && this._mapItems.length > 80) {
+          this.renderMapMarkers();
+        }
+      });
       GeoAtlas.MapEngine.drawSpecialOverlays(this.filterMod === 'all' || this.filterMod === 'module1');
 
       if (GeoAtlas.TelegramBridge) {
@@ -73,13 +156,7 @@
       if (focusItemId) {
         const item = GeoAtlas.LearningEngine.itemById.get(focusItemId);
         if (item) {
-          this.filterMod = item.moduleId || 'module1';
-          const sel = document.getElementById('atlasModuleFilter');
-          if (sel) sel.value = this.filterMod;
-          this.selectedId = item.id;
-          this.renderMapMarkers();
-          this.inspectItem(item);
-          GeoAtlas.MapEngine.fitItem(item, 6);
+          this.selectItem(item, true);
           return;
         }
       }
@@ -90,10 +167,22 @@
       GeoAtlas.MapEngine.resetWorldView();
     },
 
+    closeInspector() {
+      this.selectedId = null;
+      GeoAtlas.TelegramBridge?.hapticSelection();
+      document.getElementById('atlasInspector')?.classList.add('hidden');
+      document.body?.classList?.remove('is-atlas-insp-open');
+      this.renderMapMarkers();
+    },
+
     hideHud() {
       this.active = false;
+      this.listOpen = false;
+      document.body?.classList?.remove('is-atlas-insp-open');
       document.getElementById('atlasHud')?.classList.add('hidden');
       document.getElementById('atlasInspector')?.classList.add('hidden');
+      GeoAtlas.MapEngine.setMapClickHandler(null);
+      GeoAtlas.MapEngine.setViewChangeHandler(null);
     },
 
     exitToHub() {
@@ -102,28 +191,82 @@
       GeoAtlas.UIHub.show();
     },
 
+    _matchesQuery(it, q) {
+      const card = it.ankiCard || {};
+      const hay = this._norm([
+        it.name, ...(it.aliases || []), it.categoryLabel, it.categoryRu, it.constituentIslands,
+        it.region, it.continent, it.ocean, it.basin, it.foldingAge, it.peakName,
+        it.locationDesc, it.description, card.backMainAnswer
+      ].filter(Boolean).join(' '));
+      return hay.includes(q);
+    },
+
+    _getSearchMatches() {
+      const all = GeoAtlas.LearningEngine.allItems.filter((it) => !GeoAtlas.GeoMath.isOralTheoryItem(it));
+      if (!this.searchQuery) {
+        return all.filter((it) => this.filterMod === 'all' || it.moduleId === this.filterMod);
+      }
+      const inMod = [];
+      const other = [];
+      all.forEach((it) => {
+        if (!this._matchesQuery(it, this.searchQuery)) return;
+        if (this.filterMod === 'all' || it.moduleId === this.filterMod) inMod.push(it);
+        else other.push(it);
+      });
+      return inMod.concat(other);
+    },
+
+    renderResultsList() {
+      const listEl = document.getElementById('atlasResultsList');
+      const countEl = document.getElementById('atlasResultsCount');
+      if (!listEl || !countEl) return;
+      const matches = this._getSearchMatches();
+      countEl.textContent = matches.length ? `Найдено: ${matches.length}` : 'Ничего не найдено';
+      if (!matches.length) {
+        listEl.innerHTML = '<div class="atlas-results-empty">Попробуйте другое слово или очистите фильтр</div>';
+        return;
+      }
+      const modNames = { module1: 'М1', module2: 'М2', module3: 'М3', module4: 'М4' };
+      listEl.innerHTML = matches.slice(0, 80).map((it) => {
+        const sub = [it.categoryLabel, it.region || it.continent, this.filterMod !== 'all' && it.moduleId !== this.filterMod ? modNames[it.moduleId] : '']
+          .filter(Boolean).join(' · ');
+        const selCls = it.id === this.selectedId ? ' is-selected' : '';
+        return `<button class="atlas-result-row${selCls}" data-atlas-id="${it.id}" type="button"><span class="atlas-result-name">${it.name}</span><span class="atlas-result-meta">${sub}</span></button>`;
+      }).join('');
+    },
+
+    selectItem(item, fit = true) {
+      if (!item) return;
+      if (this.filterMod !== 'all' && item.moduleId && item.moduleId !== this.filterMod) {
+        this.filterMod = item.moduleId;
+        const sel = document.getElementById('atlasModuleFilter');
+        if (sel) sel.value = this.filterMod;
+        GeoAtlas.MapEngine.drawSpecialOverlays(this.filterMod === 'all' || this.filterMod === 'module1');
+      }
+      this.selectedId = item.id;
+      GeoAtlas.TelegramBridge?.hapticSelection();
+      this.inspectItem(item);
+      this.renderMapMarkers();
+      if (fit) GeoAtlas.MapEngine.fitItem(item, 6, this._fitPad());
+    },
+
+    _stepSelection(delta) {
+      if (!this._mapItems.length) return;
+      const idx = this._mapItems.findIndex((i) => i.id === this.selectedId);
+      const nextIdx = idx < 0 ? 0 : (idx + delta + this._mapItems.length) % this._mapItems.length;
+      this.selectItem(this._mapItems[nextIdx], true);
+    },
+
     renderMapMarkers() {
       if (!this.active) return;
       const engine = GeoAtlas.LearningEngine;
-      const items = engine.allItems.filter((it) => {
-        if (GeoAtlas.GeoMath.isOralTheoryItem(it)) return false;
-        if (this.filterMod !== 'all' && it.moduleId !== this.filterMod) return false;
-        if (this.searchQuery) {
-          const hay = [it.name, it.constituentIslands, it.region, it.continent, it.ocean, it.foldingAge, it.description]
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase();
-          if (!hay.includes(this.searchQuery)) return false;
-        }
-        return true;
-      });
+      const items = this.searchQuery
+        ? this._getSearchMatches().filter((it) => this.filterMod === 'all' || it.moduleId === this.filterMod || it.id === this.selectedId)
+        : engine.allItems.filter((it) => !GeoAtlas.GeoMath.isOralTheoryItem(it) && (this.filterMod === 'all' || it.moduleId === this.filterMod));
+      this._mapItems = items;
 
       GeoAtlas.MapEngine.drawAtlasItems(items, engine.meta.showLabelsInAtlas, this.selectedId, (clicked) => {
-        this.selectedId = clicked.id;
-        GeoAtlas.TelegramBridge?.hapticSelection();
-        this.inspectItem(clicked);
-        GeoAtlas.MapEngine.fitItem(clicked, 6);
-        this.renderMapMarkers();
+        this.selectItem(clicked, true);
       });
     },
 
@@ -149,6 +292,7 @@
         .map(([k, v]) => `<div class="flip-fact-row"><strong>${k}:</strong> ${v}</div>`)
         .join('');
       box.classList.remove('hidden');
+      document.body?.classList?.add('is-atlas-insp-open');
       GeoAtlas.MotionFX?.reveal(box);
     }
   };

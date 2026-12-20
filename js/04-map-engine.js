@@ -83,7 +83,7 @@
         bounceAtZoomLimits: false
       });
 
-      this.canvasRenderer = L.canvas({ padding: 0.45 });
+      this.canvasRenderer = L.canvas({ padding: 0.45, tolerance: 16 });
       this.specialGroup = L.layerGroup().addTo(this.map);
       this.orogenyGroup = L.layerGroup().addTo(this.map);
       this.poolGroup = L.layerGroup().addTo(this.map);
@@ -237,23 +237,30 @@
       }
     },
 
-    fitItem(item, maxZoom = 6) {
+    fitItem(item, maxZoom = 6, padOpts = null) {
       if (!this.map || !item || GeoAtlas.GeoMath.isOralTheoryItem(item)) return;
       const L = global.L;
       const nb = GeoAtlas.GeoMath.normalizeBounds(item.bounds);
+      const fitOpts = padOpts
+        ? { paddingTopLeft: padOpts.tl || [28, 110], paddingBottomRight: padOpts.br || [28, 190], maxZoom, animate: this._animOpt() }
+        : { padding: [65, 65], maxZoom, animate: this._animOpt() };
       if (nb) {
         const b = L.latLngBounds(nb[0], nb[1]);
         if (b.isValid()) {
-          this.map.fitBounds(b, { padding: [65, 65], maxZoom, animate: true });
+          this.map.fitBounds(b, fitOpts);
           return;
         }
       }
       if (item.geometryType === 'polyline' && Array.isArray(item.coords) && item.coords.length >= 2) {
-        this.fitPolylineSmart(item.coords, maxZoom);
-        return;
+        const clean = this._unwrapAntimeridian(item.coords);
+        const b = L.latLngBounds(clean);
+        if (b.isValid()) {
+          this.map.fitBounds(b, fitOpts);
+          return;
+        }
       }
       const c = GeoAtlas.GeoMath.getItemCenter(item);
-      this.map.setView([c.lat, c.lng], Math.min(maxZoom, 5), { animate: true });
+      this.map.setView([c.lat, c.lng], Math.min(maxZoom, 5), { animate: this._animOpt() });
     },
 
     fitBounds(boundsArr, maxZoom = 4) {
@@ -358,7 +365,8 @@
       const labelText = opts.labelText || item.name;
       const onClick = opts.onClick || null;
       const interactive = opts.interactive !== false;
-      const weight = opts.weight || (opts.highlight ? 5 : opts.subtle ? 3.2 : 3);
+      const isTouch = typeof global.matchMedia === 'function' && global.matchMedia('(pointer: coarse)').matches;
+      const weight = opts.weight || (opts.highlight ? 5.5 : opts.atlasMode ? (isTouch ? 4.5 : 3.8) : opts.subtle ? 3.2 : 3);
       const nb = GeoAtlas.GeoMath.normalizeBounds(item.bounds);
       let primaryLayer = null;
 
@@ -471,7 +479,7 @@
 
       const center = GeoAtlas.GeoMath.getItemCenter(item);
       const marker = L.circleMarker([center.lat, center.lng], {
-        radius: opts.highlight ? 9 : opts.subtle ? 5.5 : 6,
+        radius: opts.highlight ? 10 : opts.atlasMode ? (isTouch ? 8.5 : 7) : opts.subtle ? 5.5 : 6,
         color: '#09090b',
         weight: 2,
         fillColor: color,
@@ -569,18 +577,71 @@
       }).addTo(this.attemptsGroup);
     },
 
+    setViewChangeHandler(fn) {
+      if (!this.map) return;
+      if (this._onViewChange) this.map.off('moveend', this._onViewChange);
+      this._onViewChange = fn || null;
+      if (fn) this.map.on('moveend', fn);
+    },
+
+    findNearestAtlasItem(lat, lng, items, maxPx = 38) {
+      if (!this.map || !Array.isArray(items) || !items.length) return null;
+      const tapPt = this.map.latLngToContainerPoint([lat, lng]);
+      let bestItem = null;
+      let bestDist = maxPx;
+      let bestAreaItem = null;
+      let bestArea = Infinity;
+      const checkPt = (la, ln, it) => {
+        const pt = this.map.latLngToContainerPoint([la, ln]);
+        const d = Math.hypot(pt.x - tapPt.x, pt.y - tapPt.y);
+        if (d < bestDist) { bestDist = d; bestItem = it; }
+      };
+      items.forEach((it) => {
+        if (GeoAtlas.GeoMath.isOralTheoryItem(it)) return;
+        const nb = GeoAtlas.GeoMath.normalizeBounds(it.bounds);
+        if (nb && lat >= nb[0][0] && lat <= nb[1][0] && lng >= nb[0][1] && lng <= nb[1][1]) {
+          const area = Math.abs((nb[1][0] - nb[0][0]) * (nb[1][1] - nb[0][1]));
+          if (area < bestArea) { bestArea = area; bestAreaItem = it; }
+        }
+        if (it.geometryType === 'polyline' && Array.isArray(it.coords)) {
+          for (let i = 0; i < it.coords.length; i++) {
+            const p = it.coords[i];
+            if (Array.isArray(p)) checkPt(p[0], GeoAtlas.GeoMath.normalizeLng(p[1]), it);
+            if (i + 1 < it.coords.length && Array.isArray(it.coords[i + 1])) {
+              checkPt((p[0] + it.coords[i + 1][0]) / 2, GeoAtlas.GeoMath.normalizeLng((p[1] + it.coords[i + 1][1]) / 2), it);
+            }
+          }
+        } else if (!nb || it.geometryType === 'point') {
+          const c = GeoAtlas.GeoMath.getItemCenter(it);
+          checkPt(c.lat, c.lng, it);
+        }
+      });
+      return bestItem || bestAreaItem;
+    },
+
     drawAtlasItems(items, showLabels, selectedId, onClickItem) {
       if (!this.atlasGroup) return;
       this.atlasGroup.clearLayers();
-      const shouldShowLabels = showLabels && items.length <= 80;
+      const zoom = this.map ? this.map.getZoom() : 2.5;
+      const viewBounds = this.map && showLabels && items.length > 80 && zoom >= 4 ? this.map.getBounds().pad(0.18) : null;
+      let labelBudget = 70;
       this._orderShapesForDraw(items).forEach((it) => {
         if (GeoAtlas.GeoMath.isOralTheoryItem(it)) return;
         const isSel = it.id === selectedId;
+        let showLbl = isSel;
+        if (showLabels && !showLbl) {
+          if (items.length <= 80) showLbl = true;
+          else if (viewBounds && labelBudget > 0) {
+            const c = GeoAtlas.GeoMath.getItemCenter(it);
+            if (viewBounds.contains([c.lat, c.lng])) { showLbl = true; labelBudget -= 1; }
+          }
+        }
         this.drawItemShape(this.atlasGroup, it, {
           color: it.exploreColor || null,
+          atlasMode: true,
           highlight: isSel,
-          showLabel: shouldShowLabels || isSel,
-          hoverLabel: !shouldShowLabels,
+          showLabel: showLbl,
+          hoverLabel: !showLbl,
           onClick: onClickItem
         });
       });

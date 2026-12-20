@@ -341,10 +341,10 @@
 .atlas-bar {
   pointer-events: auto;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 10px 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 10px;
   background: var(--bg-glass);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border-strong);
@@ -353,13 +353,13 @@
 }
 
 .atlas-input {
+  width: 100%;
   background: var(--bg-app);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 7px 11px;
+  padding: 7px 34px 7px 11px;
   font-size: 13.5px;
-  min-height: 36px;
-  flex: 1 1 180px;
+  min-height: 38px;
 }
 
 .atlas-select {
@@ -416,10 +416,8 @@
   align-items: flex-end;
 }
 
-body.is-explore-open .map-controls {
-  top: calc(10px + var(--safe-top));
-  bottom: auto;
-}
+body.is-explore-open .map-controls { top: calc(10px + var(--safe-top)); bottom: auto; }
+body.is-atlas-insp-open .map-controls { top: calc(122px + var(--safe-top)); bottom: auto; }
 
 .map-layer-pills {
   display: flex;
