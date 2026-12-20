@@ -72,7 +72,7 @@
 
       global.addEventListener('keydown', (e) => {
         if (!this.active) return;
-        if (!byId('tutorialModal')?.classList.contains('hidden') || !byId('cheatsheetModal')?.classList.contains('hidden')) return;
+        if (!byId('tutorialModal')?.classList.contains('hidden')) return;
         const tag = e.target?.tagName;
         if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; }
         const flipOverlay = byId('flipOverlay');

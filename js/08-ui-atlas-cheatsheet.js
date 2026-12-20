@@ -1,5 +1,5 @@
 /**
- * ГеоАтлас v10.0 — UIAtlas, UICheatsheet ("Конспект-шпаргалка") & App Bootstrap
+ * ГеоАтлас v10.0 — UIAtlas & App Bootstrap
  */
 (function (global) {
   'use strict';
@@ -12,6 +12,7 @@
     filterMod: 'module1',
     searchQuery: '',
     listOpen: false,
+    expanded: false,
     _mapItems: [],
 
     _norm(s) {
@@ -20,7 +21,7 @@
 
     _fitPad() {
       const mobile = typeof global.innerWidth === 'number' && global.innerWidth <= 640;
-      return mobile ? { tl: [24, 128], br: [24, 220] } : null;
+      return mobile ? { tl: [20, 96], br: [20, 96] } : null;
     },
 
     init() {
@@ -28,14 +29,44 @@
 
       byId('btnExitAtlas')?.addEventListener('click', () => this.exitToHub());
       byId('btnCloseInspector')?.addEventListener('click', () => this.closeInspector());
-      byId('btnInspPrev')?.addEventListener('click', () => this._stepSelection(-1));
-      byId('btnInspNext')?.addEventListener('click', () => this._stepSelection(1));
+      byId('btnInspExpand')?.addEventListener('click', () => this.setExpanded(true));
+      byId('inspCompactMain')?.addEventListener('click', () => this.setExpanded(true));
+      byId('inspCompactMain')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          this.setExpanded(true);
+        }
+      });
+      byId('btnInspCollapse')?.addEventListener('click', () => this.setExpanded(false));
+      byId('btnInspPrev')?.addEventListener('click', () => this._stepSelection(-1, true));
+      byId('btnInspNext')?.addEventListener('click', () => this._stepSelection(1, true));
+      byId('btnInspPrevFull')?.addEventListener('click', () => this._stepSelection(-1, true));
+      byId('btnInspNextFull')?.addEventListener('click', () => this._stepSelection(1, true));
       byId('btnInspZoom')?.addEventListener('click', () => {
         const it = this.selectedId ? GeoAtlas.LearningEngine.itemById.get(this.selectedId) : null;
+        this.setExpanded(false);
         if (it) GeoAtlas.MapEngine.fitItem(it, 6, this._fitPad());
       });
 
       const searchEl = byId('atlasSearchInput');
+      const hideKbBtn = byId('btnAtlasHideKb');
+      const hudEl = byId('atlasHud');
+      const setKbUi = (focused) => {
+        hideKbBtn?.classList.toggle('hidden', !focused);
+        hudEl?.classList.toggle('is-search-focused', !!focused);
+      };
+      searchEl?.addEventListener('focus', () => setKbUi(true));
+      searchEl?.addEventListener('blur', () => {
+        setTimeout(() => {
+          if (document.activeElement !== searchEl) setKbUi(false);
+        }, 120);
+      });
+      hideKbBtn?.addEventListener('pointerdown', (e) => e.preventDefault());
+      hideKbBtn?.addEventListener('click', () => {
+        searchEl?.blur();
+        setKbUi(false);
+      });
+
       searchEl?.addEventListener('input', (e) => {
         this.searchQuery = this._norm(e.target.value.trim());
         this.listOpen = !!this.searchQuery;
@@ -51,11 +82,20 @@
             this.selectItem(matches[0], true);
             this.setListOpen(false);
             searchEl.blur();
+            setKbUi(false);
           }
         } else if (e.key === 'Escape') {
           this.setListOpen(false);
           searchEl.blur();
+          setKbUi(false);
         }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!this.active || e.key !== 'Escape') return;
+        const tag = e.target?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (this.expanded) this.setExpanded(false);
+        else if (this.listOpen) this.setListOpen(false);
       });
       byId('btnAtlasClearSearch')?.addEventListener('click', () => {
         if (searchEl) searchEl.value = '';
@@ -78,7 +118,8 @@
         if (!it) return;
         this.selectItem(it, true);
         this.setListOpen(false);
-        byId('atlasSearchInput')?.blur();
+        searchEl?.blur();
+        setKbUi(false);
       });
 
       byId('atlasModuleFilter')?.addEventListener('change', (e) => {
@@ -95,8 +136,6 @@
         this._syncLabelToggle();
         this.renderMapMarkers();
       });
-
-      byId('btnAtlasCheatsheet')?.addEventListener('click', () => GeoAtlas.UICheatsheet.open());
     },
 
     _syncSearchUi() {
@@ -116,18 +155,28 @@
       if (this.listOpen) this.renderResultsList();
     },
 
+    setExpanded(flag) {
+      this.expanded = !!flag;
+      document.getElementById('atlasInspector')?.classList.toggle('is-expanded', this.expanded);
+    },
+
     _syncLabelToggle() {
       const btn = document.getElementById('btnAtlasLabelsToggle');
       if (btn) {
-        const on = GeoAtlas.LearningEngine.meta.showLabelsInAtlas;
-        btn.textContent = on ? '🏷 Подписи: ВКЛ' : '🏷 Подписи: ВЫКЛ';
+        const on = !!GeoAtlas.LearningEngine.meta.showLabelsInAtlas;
+        btn.textContent = on ? '🏷 ВКЛ' : '🏷 ВЫКЛ';
+        btn.title = on ? 'Подписи на карте: ВКЛ' : 'Подписи на карте: ВЫКЛ';
+        btn.setAttribute('aria-label', on ? 'Подписи на карте: включены' : 'Подписи на карте: выключены');
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.classList.toggle('is-active', on);
       }
     },
 
     open(focusItemId = null) {
       this.active = true;
       this.listOpen = false;
+      this.expanded = false;
+      document.body?.classList?.add('is-atlas-open');
       GeoAtlas.UIHub.hide();
       document.getElementById('trainerHud')?.classList.add('hidden');
       document.getElementById('atlasHud')?.classList.remove('hidden');
@@ -169,6 +218,7 @@
 
     closeInspector() {
       this.selectedId = null;
+      this.setExpanded(false);
       GeoAtlas.TelegramBridge?.hapticSelection();
       document.getElementById('atlasInspector')?.classList.add('hidden');
       document.body?.classList?.remove('is-atlas-insp-open');
@@ -178,8 +228,11 @@
     hideHud() {
       this.active = false;
       this.listOpen = false;
-      document.body?.classList?.remove('is-atlas-insp-open');
+      this.setExpanded(false);
+      document.body?.classList?.remove('is-atlas-open', 'is-atlas-insp-open');
       document.getElementById('atlasHud')?.classList.add('hidden');
+      document.getElementById('atlasHud')?.classList.remove('is-search-focused');
+      document.getElementById('btnAtlasHideKb')?.classList.add('hidden');
       document.getElementById('atlasInspector')?.classList.add('hidden');
       GeoAtlas.MapEngine.setMapClickHandler(null);
       GeoAtlas.MapEngine.setViewChangeHandler(null);
@@ -235,7 +288,7 @@
       }).join('');
     },
 
-    selectItem(item, fit = true) {
+    selectItem(item, fit = true, keepExpanded = false) {
       if (!item) return;
       if (this.filterMod !== 'all' && item.moduleId && item.moduleId !== this.filterMod) {
         this.filterMod = item.moduleId;
@@ -244,17 +297,18 @@
         GeoAtlas.MapEngine.drawSpecialOverlays(this.filterMod === 'all' || this.filterMod === 'module1');
       }
       this.selectedId = item.id;
+      if (!keepExpanded) this.setExpanded(false);
       GeoAtlas.TelegramBridge?.hapticSelection();
       this.inspectItem(item);
       this.renderMapMarkers();
       if (fit) GeoAtlas.MapEngine.fitItem(item, 6, this._fitPad());
     },
 
-    _stepSelection(delta) {
+    _stepSelection(delta, keepExpanded = false) {
       if (!this._mapItems.length) return;
       const idx = this._mapItems.findIndex((i) => i.id === this.selectedId);
       const nextIdx = idx < 0 ? 0 : (idx + delta + this._mapItems.length) % this._mapItems.length;
-      this.selectItem(this._mapItems[nextIdx], true);
+      this.selectItem(this._mapItems[nextIdx], true, keepExpanded);
     },
 
     renderMapMarkers() {
@@ -273,8 +327,13 @@
     inspectItem(item) {
       const box = document.getElementById('atlasInspector');
       if (!box || !item) return;
-      document.getElementById('inspBadge').textContent = item.categoryLabel || item.continent || 'Объект';
+      const badge = item.categoryLabel || item.continent || 'Объект';
+      document.getElementById('inspBadge').textContent = badge;
       document.getElementById('inspTitle').textContent = item.name;
+      const fullBadge = document.getElementById('inspFullBadge');
+      const fullTitle = document.getElementById('inspFullTitle');
+      if (fullBadge) fullBadge.textContent = badge;
+      if (fullTitle) fullTitle.textContent = item.name;
 
       const card = item.ankiCard || {};
       const rows = [];
@@ -294,104 +353,6 @@
       box.classList.remove('hidden');
       document.body?.classList?.add('is-atlas-insp-open');
       GeoAtlas.MotionFX?.reveal(box);
-    }
-  };
-
-  const UICheatsheet = {
-    activeTab: 'module1',
-    query: '',
-
-    init() {
-      document.getElementById('btnCloseCheatsheet')?.addEventListener('click', () => this.close());
-      document.getElementById('cheatsheetTabs')?.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-tab]');
-        if (!btn) return;
-        this.activeTab = btn.getAttribute('data-tab');
-        GeoAtlas.TelegramBridge?.hapticSelection();
-        this.render();
-      });
-      document.getElementById('cheatsheetSearch')?.addEventListener('input', (e) => {
-        this.query = e.target.value.trim().toLowerCase();
-        this.render();
-      });
-      document.addEventListener('keydown', (e) => {
-        const m = document.getElementById('cheatsheetModal');
-        if (e.key === 'Escape' && m && !m.classList.contains('hidden')) this.close();
-      });
-    },
-
-    open(defaultTab = null) {
-      if (defaultTab) this.activeTab = defaultTab;
-      document.getElementById('cheatsheetModal')?.classList.remove('hidden');
-      GeoAtlas.TelegramBridge?.hapticImpact('light');
-      GeoAtlas.TelegramBridge?.showBackButton(() => this.close());
-      this.render();
-    },
-
-    close() {
-      document.getElementById('cheatsheetModal')?.classList.add('hidden');
-      if (GeoAtlas.TelegramBridge) {
-        if (UIAtlas.active) {
-          GeoAtlas.TelegramBridge.showBackButton(() => UIAtlas.exitToHub());
-        } else {
-          GeoAtlas.TelegramBridge.hideBackButton();
-        }
-      }
-    },
-
-    render() {
-      document.querySelectorAll('#cheatsheetTabs [data-tab]').forEach((b) => {
-        b.classList.toggle('is-active', b.getAttribute('data-tab') === this.activeTab);
-      });
-
-      const mod = GeoAtlas.LearningEngine.modules.find((m) => m.id === this.activeTab);
-      const thead = document.getElementById('cheatsheetThead');
-      const tbody = document.getElementById('cheatsheetTbody');
-      if (!mod || !thead || !tbody) return;
-
-      const items = mod.items.filter((it) => {
-        if (!this.query) return true;
-        const card = it.ankiCard || {};
-        const metricsStr = Array.isArray(card.backMetrics) ? card.backMetrics.map((m) => m.value).join(' ') : '';
-        const hay = [it.name, it.categoryLabel, it.continent, it.region, it.locationDesc, card.backMainAnswer, metricsStr]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        return hay.includes(this.query);
-      });
-
-      const colsByMod = {
-        module1: ['Объект / Показатель', 'Тип', 'Ключевые данные', 'Карта'],
-        module2: ['Объект рельефа', 'Тип', 'Характеристики / Эпоха', 'Регион', 'Карта'],
-        module3: ['Водный объект', 'Тип', 'Характеристики / Связи', 'Регион', 'Карта'],
-        module4: ['Объект', 'Тип', 'Бассейн / Генезис / Высота', 'Регион', 'Карта']
-      };
-
-      const cols = colsByMod[this.activeTab] || colsByMod.module1;
-      thead.innerHTML = `<tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr>`;
-
-      tbody.innerHTML = items
-        .map((it) => {
-          const mapBtn = !GeoAtlas.GeoMath.isOralTheoryItem(it)
-            ? `<button class="btn btn-sm btn-ghost" data-jump-id="${it.id}" type="button" aria-label="Показать на карте: ${it.name}">🎯</button>`
-            : '—';
-          const card = it.ankiCard || {};
-          const summary = card.backMainAnswer || it.locationDesc || '—';
-
-          if (this.activeTab === 'module1') {
-            return `<tr><td><strong>${it.name}</strong></td><td>${it.categoryLabel || ''}</td><td>${summary}</td><td>${mapBtn}</td></tr>`;
-          }
-          return `<tr><td><strong>${it.name}</strong></td><td>${it.categoryLabel || ''}</td><td>${summary}</td><td>${it.region || it.continent || '—'}</td><td>${mapBtn}</td></tr>`;
-        })
-        .join('');
-
-      tbody.onclick = (e) => {
-        const btn = e.target.closest('[data-jump-id]');
-        if (!btn) return;
-        const id = btn.getAttribute('data-jump-id');
-        this.close();
-        UIAtlas.open(id);
-      };
     }
   };
 
@@ -486,7 +447,6 @@
         GeoAtlas.UITrainer.init();
         GeoAtlas.UIExplore.init();
         GeoAtlas.UIAtlas.init();
-        GeoAtlas.UICheatsheet.init();
         GeoAtlas.UITutorial.init();
       });
     }
@@ -685,7 +645,6 @@
 
   GeoAtlas.UIAtlas = UIAtlas;
   GeoAtlas.UIExplore = UIExplore;
-  GeoAtlas.UICheatsheet = UICheatsheet;
   GeoAtlas.UITutorial = UITutorial;
   GeoAtlas.App = App;
 

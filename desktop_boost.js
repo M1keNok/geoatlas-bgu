@@ -8,7 +8,7 @@
 
   // 1. Блокировка браузерных артефактов
   document.addEventListener("contextmenu", function (e) {
-    if (e.target && !["INPUT", "TEXTAREA"].includes(e.target.tagName) && !e.target.closest?.(".cheatsheet-table, .atlas-inspector")) {
+    if (e.target && !["INPUT", "TEXTAREA"].includes(e.target.tagName) && !e.target.closest?.(".atlas-inspector")) {
       e.preventDefault();
     }
   });
@@ -26,7 +26,7 @@
       -webkit-user-drag: none !important;
       cursor: default;
     }
-    input, textarea, .cheatsheet-table, .atlas-inspector {
+    input, textarea, .atlas-inspector {
       user-select: text !important;
       -webkit-user-select: text !important;
     }

@@ -9,10 +9,10 @@
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="vendor/leaflet.css" />
-  <link rel="stylesheet" href="css/01-tokens-daisy.css?v=10.18" />
-  <link rel="stylesheet" href="css/02-kokonut-hub.css?v=10.18" />
-  <link rel="stylesheet" href="css/03-map-hud.css?v=10.18" />
-  <link rel="stylesheet" href="css/04-flipcard-modals.css?v=10.18" />
+  <link rel="stylesheet" href="css/01-tokens-daisy.css?v=10.19" />
+  <link rel="stylesheet" href="css/02-kokonut-hub.css?v=10.19" />
+  <link rel="stylesheet" href="css/03-map-hud.css?v=10.19" />
+  <link rel="stylesheet" href="css/04-flipcard-modals.css?v=10.19" />
 </head>
 <body>
 
@@ -114,12 +114,13 @@
     <div id="atlasHud" class="atlas-hud hidden">
       <div class="atlas-bar">
         <div class="atlas-row-main">
-          <button id="btnExitAtlas" class="btn btn-sm" type="button">← В меню</button>
+          <button id="btnExitAtlas" class="btn btn-sm atlas-exit-btn" type="button" aria-label="Вернуться в меню">←<span class="atlas-exit-text"> В меню</span></button>
           <div class="atlas-search-wrap">
-            <input id="atlasSearchInput" class="atlas-input" type="search" placeholder="Поиск по карте (все модули)..." aria-label="Поиск объектов в атласе" autocomplete="off" />
+            <input id="atlasSearchInput" class="atlas-input" type="search" placeholder="Поиск по карте..." aria-label="Поиск объектов в атласе" autocomplete="off" />
             <button id="btnAtlasClearSearch" class="atlas-clear-btn hidden" type="button" aria-label="Очистить поиск">✕</button>
           </div>
-          <button id="btnAtlasListToggle" class="btn btn-sm" type="button" aria-expanded="false">☰ Список</button>
+          <button id="btnAtlasHideKb" class="btn btn-sm atlas-kb-btn hidden" type="button" aria-label="Скрыть клавиатуру">Готово</button>
+          <button id="btnAtlasListToggle" class="btn btn-sm atlas-list-btn" type="button" aria-expanded="false" aria-label="Список объектов">☰<span class="atlas-list-text"> Список</span></button>
         </div>
         <div class="atlas-row-filters">
           <select id="atlasModuleFilter" class="atlas-select" aria-label="Фильтр по разделу">
@@ -129,8 +130,7 @@
             <option value="module4">Модуль 4 · Воды суши</option>
             <option value="all">Все модули сразу</option>
           </select>
-          <button id="btnAtlasLabelsToggle" class="btn btn-sm" type="button">🏷 Подписи: ВКЛ</button>
-          <button id="btnAtlasCheatsheet" class="btn btn-sm" type="button">📚 Конспект</button>
+          <button id="btnAtlasLabelsToggle" class="btn btn-sm atlas-labels-btn" type="button" aria-label="Подписи на карте">🏷 ВКЛ</button>
         </div>
       </div>
       <div id="atlasResultsPanel" class="atlas-results-panel hidden" role="region" aria-label="Список и результаты поиска">
@@ -144,17 +144,31 @@
 
     <!-- Atlas Inspector Drawer -->
     <aside id="atlasInspector" class="atlas-inspector hidden" aria-label="Карточка объекта">
-      <div class="hud-top-row">
-        <span id="inspBadge" class="badge badge-accent">Категория</span>
-        <div class="atlas-insp-nav">
+      <div class="atlas-insp-compact">
+        <div id="inspCompactMain" class="atlas-insp-compact-main" role="button" tabindex="0" aria-label="Открыть описание объекта">
+          <span id="inspBadge" class="badge badge-accent">Категория</span>
+          <h3 id="inspTitle" class="atlas-insp-title">Название</h3>
+        </div>
+        <div class="atlas-insp-compact-actions">
+          <button id="btnInspExpand" class="btn btn-sm btn-primary" type="button">Описание</button>
           <button id="btnInspPrev" class="btn btn-sm btn-ghost" type="button" title="Предыдущий объект" aria-label="Предыдущий объект">◀</button>
           <button id="btnInspNext" class="btn btn-sm btn-ghost" type="button" title="Следующий объект" aria-label="Следующий объект">▶</button>
-          <button id="btnInspZoom" class="btn btn-sm btn-ghost" type="button" title="Приблизить к объекту" aria-label="Приблизить к объекту">🎯</button>
           <button id="btnCloseInspector" class="btn btn-sm btn-ghost" type="button" aria-label="Закрыть инспектор">✕</button>
         </div>
       </div>
-      <h3 id="inspTitle" class="flip-item-title">Название</h3>
-      <div id="inspDetails" class="flip-facts"></div>
+      <div class="atlas-insp-full-head">
+        <button id="btnInspCollapse" class="btn btn-sm" type="button">← На карту</button>
+        <div class="atlas-insp-nav">
+          <button id="btnInspZoom" class="btn btn-sm btn-ghost" type="button" title="Показать на карте" aria-label="Показать на карте">🎯</button>
+          <button id="btnInspPrevFull" class="btn btn-sm btn-ghost" type="button" aria-label="Предыдущий объект">◀</button>
+          <button id="btnInspNextFull" class="btn btn-sm btn-ghost" type="button" aria-label="Следующий объект">▶</button>
+        </div>
+      </div>
+      <div class="atlas-insp-full-body">
+        <span id="inspFullBadge" class="badge badge-accent">Категория</span>
+        <h3 id="inspFullTitle" class="flip-item-title">Название</h3>
+        <div id="inspDetails" class="flip-facts"></div>
+      </div>
     </aside>
 
     <!-- Map Layer & Zoom Controls -->
@@ -210,33 +224,6 @@
           <div id="flipContinueAction" class="hidden">
             <button id="btnFlipContinue" class="btn btn-primary btn-lg" style="width: 100%;" type="button">Понятно, дальше →</button>
           </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 4. CHEATSHEET MODAL ("Конспект-шпаргалка") -->
-  <div id="cheatsheetModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Конспект-шпаргалка по программе ОЗ">
-    <div class="modal-panel is-wide">
-      <div class="modal-header">
-        <div class="modal-title">📚 Конспект-шпаргалка по программе ОЗ</div>
-        <button id="btnCloseCheatsheet" class="btn btn-sm btn-ghost" type="button" aria-label="Закрыть конспект">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="hud-top-row" style="flex-wrap: wrap;">
-          <div id="cheatsheetTabs" class="cheatsheet-tabs" role="tablist">
-            <button class="seg-btn is-active" data-tab="module1" type="button">1 · Берега и Земля</button>
-            <button class="seg-btn" data-tab="module2" type="button">2 · Рельеф</button>
-            <button class="seg-btn" data-tab="module3" type="button">3 · Океан</button>
-            <button class="seg-btn" data-tab="module4" type="button">4 · Воды суши</button>
-          </div>
-          <input id="cheatsheetSearch" class="atlas-input" type="search" placeholder="Быстрый поиск по шпаргалке..." aria-label="Поиск по шпаргалке" style="max-width: 280px;" />
-        </div>
-        <div class="cheatsheet-table-wrap">
-          <table class="cheatsheet-table">
-            <thead id="cheatsheetThead"></thead>
-            <tbody id="cheatsheetTbody"></tbody>
-          </table>
         </div>
       </div>
     </div>
@@ -344,18 +331,18 @@
   <script src="vendor/world_vector.js"></script>
   <script src="desktop_boost.js"></script>
 
-  <script src="data/data_module1.js?v=10.18"></script>
-  <script src="data/data_module2.js?v=10.18"></script>
-  <script src="data/data_module3.js?v=10.18"></script>
-  <script src="data/data_module4.js?v=10.18"></script>
+  <script src="data/data_module1.js?v=10.19"></script>
+  <script src="data/data_module2.js?v=10.19"></script>
+  <script src="data/data_module3.js?v=10.19"></script>
+  <script src="data/data_module4.js?v=10.19"></script>
 
-  <script defer src="js/01-motion-audio.js?v=10.18"></script>
-  <script defer src="js/02-storage.js?v=10.18"></script>
-  <script defer src="js/03-geo-math.js?v=10.18"></script>
-  <script defer src="js/04-map-engine.js?v=10.18"></script>
-  <script defer src="js/05-learning-engine.js?v=10.18"></script>
-  <script defer src="js/06-ui-hub.js?v=10.18"></script>
-  <script defer src="js/07-ui-trainer.js?v=10.18"></script>
-  <script defer src="js/08-ui-atlas-cheatsheet.js?v=10.18"></script>
+  <script defer src="js/01-motion-audio.js?v=10.19"></script>
+  <script defer src="js/02-storage.js?v=10.19"></script>
+  <script defer src="js/03-geo-math.js?v=10.19"></script>
+  <script defer src="js/04-map-engine.js?v=10.19"></script>
+  <script defer src="js/05-learning-engine.js?v=10.19"></script>
+  <script defer src="js/06-ui-hub.js?v=10.19"></script>
+  <script defer src="js/07-ui-trainer.js?v=10.19"></script>
+  <script defer src="js/08-ui-atlas-cheatsheet.js?v=10.19"></script>
 </body>
 </html>

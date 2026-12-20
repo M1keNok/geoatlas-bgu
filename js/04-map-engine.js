@@ -365,8 +365,7 @@
       const labelText = opts.labelText || item.name;
       const onClick = opts.onClick || null;
       const interactive = opts.interactive !== false;
-      const isTouch = typeof global.matchMedia === 'function' && global.matchMedia('(pointer: coarse)').matches;
-      const weight = opts.weight || (opts.highlight ? 5.5 : opts.atlasMode ? (isTouch ? 4.5 : 3.8) : opts.subtle ? 3.2 : 3);
+      const weight = opts.weight || (opts.highlight ? 4 : opts.atlasMode ? 2.5 : opts.subtle ? 2.5 : 2.8);
       const nb = GeoAtlas.GeoMath.normalizeBounds(item.bounds);
       let primaryLayer = null;
 
@@ -479,9 +478,9 @@
 
       const center = GeoAtlas.GeoMath.getItemCenter(item);
       const marker = L.circleMarker([center.lat, center.lng], {
-        radius: opts.highlight ? 10 : opts.atlasMode ? (isTouch ? 8.5 : 7) : opts.subtle ? 5.5 : 6,
+        radius: opts.highlight ? 6.5 : opts.atlasMode ? 4 : opts.subtle ? 4.5 : 5,
         color: '#09090b',
-        weight: 2,
+        weight: opts.highlight ? 2 : 1.5,
         fillColor: color,
         fillOpacity: opts.highlight ? 1 : opts.subtle ? 0.75 : 0.9,
         interactive,
