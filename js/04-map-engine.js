@@ -24,25 +24,11 @@
   };
 
   const CATEGORY_COLORS = {
-    mountains: '#f59e0b',
-    volcanoes: '#ef4444',
-    plains: '#84cc16',
-    depressions: '#a855f7',
-    seas: '#38bdf8',
-    straits: '#22d3ee',
-    gulfs: '#0ea5e9',
-    trenches: '#e879f9',
-    currents: '#ef4444',
-    rivers: '#38bdf8',
-    waterfalls: '#2dd4bf',
-    lakes: '#34d399',
-    extreme_point: '#f472b6',
-    continental_island: '#eab308',
-    volcanic_island: '#f97316',
-    coral_island: '#2dd4bf',
-    peninsula: '#fb923c',
-    desert: '#fcd34d',
-    oceania_part: '#a855f7'
+    mountains: '#f59e0b', volcanoes: '#ef4444', plains: '#84cc16', depressions: '#a855f7',
+    seas: '#38bdf8', straits: '#22d3ee', gulfs: '#0ea5e9', trenches: '#e879f9',
+    currents: '#ef4444', rivers: '#38bdf8', waterfalls: '#2dd4bf', lakes: '#34d399',
+    extreme_point: '#f472b6', continental_island: '#eab308', volcanic_island: '#f97316',
+    coral_island: '#2dd4bf', peninsula: '#fb923c', desert: '#fcd34d', oceania_part: '#a855f7'
   };
 
   const MapEngine = {
@@ -84,6 +70,7 @@
       });
 
       this.canvasRenderer = L.canvas({ padding: 0.45, tolerance: 16 });
+      this.svgRenderer = typeof L.svg === 'function' ? L.svg({ padding: 0.45 }) : this.canvasRenderer;
       this.specialGroup = L.layerGroup().addTo(this.map);
       this.orogenyGroup = L.layerGroup().addTo(this.map);
       this.poolGroup = L.layerGroup().addTo(this.map);
@@ -152,7 +139,8 @@
       this.activeTileLayer = L.tileLayer(def.url, {
         maxNativeZoom: def.maxNativeZoom,
         maxZoom: def.maxZoom,
-        noWrap: false
+        noWrap: false,
+        keepBuffer: 4
       });
       this.activeTileLayer.on('tileerror', () => {
         this._tileErrorCount += 1;
@@ -172,32 +160,18 @@
 
     _renderVectorBase(L) {
       const gratLines = [];
-      for (let lat = -60; lat <= 60; lat += 30) {
-        gratLines.push([[lat, -180], [lat, 180]]);
-      }
-      for (let lng = -150; lng <= 180; lng += 30) {
-        gratLines.push([[-82, lng], [82, lng]]);
-      }
+      for (let lat = -60; lat <= 60; lat += 30) gratLines.push([[lat, -540], [lat, 540]]);
+      for (let lng = -540; lng <= 540; lng += 30) gratLines.push([[-82, lng], [82, lng]]);
       this.graticuleLayer = L.polyline(gratLines, {
-        color: 'rgba(148, 163, 184, 0.14)',
-        weight: 1,
-        dashArray: '3 5',
-        interactive: false,
-        renderer: this.canvasRenderer
+        color: 'rgba(148, 163, 184, 0.14)', weight: 1, dashArray: '3 5', interactive: false, renderer: this.canvasRenderer
       }).addTo(this.map);
 
       if (global.OFFLINE_WORLD_LAND) {
-        this.vectorLayer = L.geoJSON(global.OFFLINE_WORLD_LAND, {
-          renderer: this.canvasRenderer,
-          interactive: false,
-          style: {
-            color: '#2dd4bf',
-            weight: 1,
-            opacity: 0.42,
-            fillColor: '#16222f',
-            fillOpacity: 0.94
-          }
-        }).addTo(this.map);
+        const gm = GeoAtlas.GeoMath;
+        const style = { color: '#2dd4bf', weight: 1, opacity: 0.42, fillColor: '#16222f', fillOpacity: 0.94 };
+        this.vectorLayer = L.layerGroup([-360, 0, 360].map((off) =>
+          L.geoJSON(gm.shiftGeoJsonLng(global.OFFLINE_WORLD_LAND, off), { renderer: this.canvasRenderer, interactive: false, style })
+        )).addTo(this.map);
       }
     },
 
@@ -240,27 +214,27 @@
     fitItem(item, maxZoom = 6, padOpts = null) {
       if (!this.map || !item || GeoAtlas.GeoMath.isOralTheoryItem(item)) return;
       const L = global.L;
-      const nb = GeoAtlas.GeoMath.normalizeBounds(item.bounds);
+      const gm = GeoAtlas.GeoMath;
+      const refLng = this.map.getCenter ? this.map.getCenter().lng : 0;
+      const nb = gm.normalizeBounds(item.bounds);
       const fitOpts = padOpts
         ? { paddingTopLeft: padOpts.tl || [28, 110], paddingBottomRight: padOpts.br || [28, 190], maxZoom, animate: this._animOpt() }
         : { padding: [65, 65], maxZoom, animate: this._animOpt() };
       if (nb) {
-        const b = L.latLngBounds(nb[0], nb[1]);
-        if (b.isValid()) {
-          this.map.fitBounds(b, fitOpts);
-          return;
-        }
+        const mid = (nb[0][1] + nb[1][1]) / 2;
+        const sb = gm.shiftBoundsLng(nb, Math.round((gm.wrapLngNear(mid, refLng) - mid) / 360) * 360);
+        const b = L.latLngBounds(sb[0], sb[1]);
+        if (b.isValid()) { this.map.fitBounds(b, fitOpts); return; }
       }
       if (item.geometryType === 'polyline' && Array.isArray(item.coords) && item.coords.length >= 2) {
         const clean = this._unwrapAntimeridian(item.coords);
-        const b = L.latLngBounds(clean);
-        if (b.isValid()) {
-          this.map.fitBounds(b, fitOpts);
-          return;
-        }
+        const mid = clean[Math.floor(clean.length / 2)][1];
+        const shifted = gm.shiftCoordsLng(clean, Math.round((gm.wrapLngNear(mid, refLng) - mid) / 360) * 360);
+        const b = L.latLngBounds(shifted);
+        if (b.isValid()) { this.map.fitBounds(b, fitOpts); return; }
       }
-      const c = GeoAtlas.GeoMath.getItemCenter(item);
-      this.map.setView([c.lat, c.lng], Math.min(maxZoom, 5), { animate: this._animOpt() });
+      const c = gm.getItemCenter(item);
+      this.map.setView([c.lat, gm.wrapLngNear(c.lng, refLng)], Math.min(maxZoom, 5), { animate: this._animOpt() });
     },
 
     fitBounds(boundsArr, maxZoom = 4) {
@@ -359,6 +333,7 @@
         return null;
       }
       const L = global.L;
+      const gm = GeoAtlas.GeoMath;
       const color = opts.color || this._getItemColor(item);
       const showLabel = !!opts.showLabel;
       const hoverLabel = !!opts.hoverLabel;
@@ -366,142 +341,96 @@
       const onClick = opts.onClick || null;
       const interactive = opts.interactive !== false;
       const weight = opts.weight || (opts.highlight ? 4 : opts.atlasMode ? 2.5 : opts.subtle ? 2.5 : 2.8);
-      const nb = GeoAtlas.GeoMath.normalizeBounds(item.bounds);
+      const nb = gm.normalizeBounds(item.bounds);
+      const bindClick = (layer) => { if (onClick) layer.on('click', (e) => { L.DomEvent.stopPropagation(e); onClick(item, e.latlng); }); };
+      const addPill = (lat, lng) => L.marker([lat, lng], {
+        interactive: !!onClick,
+        icon: L.divIcon({ className: 'geo-pill-label' + (opts.highlight ? ' is-highlight' : ''), html: `<span>${labelText}</span>`, iconSize: null })
+      }).addTo(group).on('click', (e) => { L.DomEvent.stopPropagation(e); if (onClick) onClick(item, e.latlng); });
       let primaryLayer = null;
 
       if (item.geometryType === 'polygon' && Array.isArray(item.polygon) && item.polygon.length >= 3) {
-        const polyLayer = L.polygon(item.polygon, {
-          color,
-          weight: opts.highlight ? 2.8 : opts.subtle ? 1.5 : 2,
-          opacity: opts.highlight ? 0.96 : opts.subtle ? 0.72 : 0.85,
-          fillColor: color,
-          fillOpacity: opts.highlight ? 0.3 : opts.subtle ? 0.13 : 0.18,
-          dashArray: opts.dashed || opts.subtle ? '5 4' : null,
-          interactive,
-          renderer: this.canvasRenderer
-        }).addTo(group);
-
-        if (onClick) {
-          polyLayer.on('click', (e) => {
-            L.DomEvent.stopPropagation(e);
-            onClick(item, e.latlng);
-          });
-        }
-        if (showLabel) {
-          const c = GeoAtlas.GeoMath.getItemCenter(item);
-          const refLng = item.polygon.reduce((sum, p) => sum + (Number(p[1]) || 0), 0) / item.polygon.length;
-          const labelLng = refLng + GeoAtlas.GeoMath.shortestLngDelta(refLng, c.lng);
-          L.marker([c.lat, labelLng], {
-            interactive: !!onClick,
-            icon: L.divIcon({
-              className: 'geo-pill-label' + (opts.highlight ? ' is-highlight' : ''),
-              html: `<span>${labelText}</span>`,
-              iconSize: null
-            })
-          })
-            .addTo(group)
-            .on('click', (e) => {
-              L.DomEvent.stopPropagation(e);
-              if (onClick) onClick(item, e.latlng);
-            });
-        } else if (hoverLabel) {
-          polyLayer.bindTooltip(labelText, { sticky: true, className: 'geo-map-tooltip' });
-        }
-        return polyLayer;
+        const lngs = item.polygon.map((p) => Number(p[1]) || 0);
+        const c = gm.getItemCenter(item);
+        const refLng = lngs.reduce((s, v) => s + v, 0) / lngs.length;
+        const labelLng = refLng + gm.shortestLngDelta(refLng, c.lng);
+        gm.getWrapOffsets(Math.min(...lngs), Math.max(...lngs)).forEach((off) => {
+          const polyLayer = L.polygon(gm.shiftCoordsLng(item.polygon, off), {
+            color, weight: opts.highlight ? 2.8 : opts.subtle ? 1.5 : 2, opacity: opts.highlight ? 0.96 : opts.subtle ? 0.72 : 0.85,
+            fillColor: color, fillOpacity: opts.highlight ? 0.3 : opts.subtle ? 0.13 : 0.18,
+            dashArray: opts.dashed || opts.subtle ? '5 4' : null, interactive, renderer: this.canvasRenderer
+          }).addTo(group);
+          bindClick(polyLayer);
+          if (showLabel) addPill(c.lat, labelLng + off);
+          else if (hoverLabel) polyLayer.bindTooltip(labelText, { sticky: true, className: 'geo-map-tooltip' });
+          if (!primaryLayer || off === 0) primaryLayer = polyLayer;
+        });
+        return primaryLayer;
       }
 
       if (nb && !opts.pointOnly) {
         const isOutlineOnly = Boolean(item.outlineOnly && opts.subtle && !opts.highlight);
-        const rect = L.rectangle(nb, {
-          color,
-          weight: opts.highlight ? 2.5 : opts.subtle ? 1.3 : 1.6,
-          opacity: opts.highlight ? 0.95 : opts.subtle ? 0.5 : 0.75,
-          fill: !isOutlineOnly,
-          fillColor: color,
-          fillOpacity: isOutlineOnly ? 0 : opts.highlight ? 0.22 : opts.subtle ? 0.08 : 0.12,
-          dashArray: opts.dashed || opts.subtle ? '5 4' : null,
-          interactive: isOutlineOnly ? false : interactive,
-          renderer: this.canvasRenderer
-        }).addTo(group);
-
-        if (onClick && !isOutlineOnly) {
-          rect.on('click', (e) => {
-            L.DomEvent.stopPropagation(e);
-            onClick(item, e.latlng);
-          });
-        }
-        primaryLayer = rect;
+        gm.getWrapOffsets(nb[0][1], nb[1][1]).forEach((off) => {
+          const rect = L.rectangle(gm.shiftBoundsLng(nb, off), {
+            color, weight: opts.highlight ? 2.5 : opts.subtle ? 1.3 : 1.6, opacity: opts.highlight ? 0.95 : opts.subtle ? 0.5 : 0.75,
+            fill: !isOutlineOnly, fillColor: color, fillOpacity: isOutlineOnly ? 0 : opts.highlight ? 0.22 : opts.subtle ? 0.08 : 0.12,
+            dashArray: opts.dashed || opts.subtle ? '5 4' : null, interactive: isOutlineOnly ? false : interactive, renderer: this.canvasRenderer
+          }).addTo(group);
+          if (!isOutlineOnly) bindClick(rect);
+          if (!primaryLayer || off === 0) primaryLayer = rect;
+        });
       }
 
       if (item.geometryType === 'polyline' && Array.isArray(item.coords) && item.coords.length >= 2) {
-        const lineCoords = GeoAtlas.GeoMath.unwrapAntimeridianCoords(item.coords);
-        const lineLayer = L.polyline(lineCoords, {
-          color,
-          weight,
-          opacity: opts.highlight ? 0.98 : opts.subtle ? 0.72 : 0.88,
-          dashArray: item.category === 'currents' || item.category === 'ocean_boundary' ? '8 6' : null,
-          interactive,
-          renderer: this.canvasRenderer
-        }).addTo(group);
-
-        if (item.category === 'currents' && (opts.highlight || opts.subtle)) {
-          this._addDirectionArrow(L, group, lineCoords, color);
-        }
-        if (onClick) {
-          lineLayer.on('click', (e) => {
-            L.DomEvent.stopPropagation(e);
-            onClick(item, e.latlng);
-          });
-        }
-        if (showLabel || hoverLabel) {
-          const c = GeoAtlas.GeoMath.getItemCenter(item);
+        const rawLine = gm.unwrapAntimeridianCoords(item.coords);
+        const isRiver = item.category === 'rivers';
+        const baseLine = isRiver ? gm.smoothPolylineCoords(rawLine, 4) : rawLine;
+        const bLngs = baseLine.map((p) => p[1]);
+        gm.getWrapOffsets(Math.min(...bLngs), Math.max(...bLngs)).forEach((off) => {
+          const lineCoords = gm.shiftCoordsLng(baseLine, off);
+          const lineLayer = L.polyline(lineCoords, {
+            color, weight: isRiver ? Math.max(1.3, weight * 0.55) : weight, opacity: opts.highlight ? 0.98 : opts.subtle ? 0.72 : 0.88,
+            dashArray: item.category === 'currents' || item.category === 'ocean_boundary' ? '8 6' : null,
+            lineCap: 'round', lineJoin: 'round', interactive, renderer: this.canvasRenderer
+          }).addTo(group);
+          if (isRiver) {
+            const [, midSeg, lowSeg] = gm.splitPolylineThirds(lineCoords);
+            if (midSeg.length >= 2) L.polyline(midSeg, { color, weight: Math.max(1.9, weight * 0.95), opacity: opts.highlight ? 0.98 : opts.subtle ? 0.78 : 0.9, lineCap: 'round', lineJoin: 'round', interactive: false, renderer: this.canvasRenderer }).addTo(group);
+            if (lowSeg.length >= 2) L.polyline(lowSeg, { color, weight: Math.max(2.6, weight * 1.45), opacity: opts.highlight ? 1 : opts.subtle ? 0.85 : 0.95, lineCap: 'round', lineJoin: 'round', interactive: false, renderer: this.canvasRenderer }).addTo(group);
+            if (opts.highlight) {
+              L.polyline(lineCoords, { color: '#e0f2fe', weight: Math.max(1.6, weight * 0.45), opacity: 0.9, dashArray: '8 14', lineCap: 'round', interactive: false, className: 'geo-river-flow', renderer: this.svgRenderer }).addTo(group);
+              L.circleMarker(lineCoords[0], { radius: 2.8, color: '#bae6fd', fillColor: '#0c4a6e', fillOpacity: 1, weight: 1.4, interactive: false, renderer: this.canvasRenderer }).addTo(group);
+              L.circleMarker(lineCoords[lineCoords.length - 1], { radius: 4.5, color: '#38bdf8', fillColor: '#7dd3fc', fillOpacity: 0.85, weight: 1.5, interactive: false, renderer: this.canvasRenderer }).addTo(group);
+            }
+          }
+          if (item.category === 'currents' && (opts.highlight || opts.subtle)) this._addDirectionArrow(L, group, lineCoords, color);
+          bindClick(lineLayer);
           if (showLabel) {
-            L.marker([c.lat, c.lng], {
-              interactive: !!onClick,
-              icon: L.divIcon({
-                className: 'geo-pill-label' + (opts.highlight ? ' is-highlight' : ''),
-                html: `<span>${labelText}</span>`,
-                iconSize: null
-              })
-            })
-              .addTo(group)
-              .on('click', (e) => {
-                L.DomEvent.stopPropagation(e);
-                if (onClick) onClick(item, e.latlng);
-              });
-          } else {
+            const mp = lineCoords[Math.floor(lineCoords.length / 2)];
+            addPill(mp[0], mp[1]);
+          } else if (hoverLabel) {
             lineLayer.bindTooltip(labelText, { sticky: true, className: 'geo-map-tooltip' });
           }
+          if (!primaryLayer || off === 0) primaryLayer = lineLayer;
+        });
+        return primaryLayer;
+      }
+
+      const center = gm.getItemCenter(item);
+      const cLng = gm.normalizeLng(center.lng);
+      gm.getWrapOffsets(cLng, cLng).forEach((off) => {
+        const marker = L.circleMarker([center.lat, cLng + off], {
+          radius: opts.highlight ? 6.5 : opts.atlasMode ? 4 : opts.subtle ? 4.5 : 5, color: '#09090b',
+          weight: opts.highlight ? 2 : 1.5, fillColor: color, fillOpacity: opts.highlight ? 1 : opts.subtle ? 0.75 : 0.9,
+          interactive, renderer: this.canvasRenderer
+        }).addTo(group);
+        bindClick(marker);
+        if (showLabel || hoverLabel) {
+          marker.bindTooltip(labelText, { permanent: showLabel, direction: 'top', offset: [0, -8], className: 'geo-map-tooltip' + (opts.highlight ? ' is-highlight' : '') });
         }
-        return primaryLayer || lineLayer;
-      }
-
-      const center = GeoAtlas.GeoMath.getItemCenter(item);
-      const marker = L.circleMarker([center.lat, center.lng], {
-        radius: opts.highlight ? 6.5 : opts.atlasMode ? 4 : opts.subtle ? 4.5 : 5,
-        color: '#09090b',
-        weight: opts.highlight ? 2 : 1.5,
-        fillColor: color,
-        fillOpacity: opts.highlight ? 1 : opts.subtle ? 0.75 : 0.9,
-        interactive,
-        renderer: this.canvasRenderer
-      }).addTo(group);
-
-      if (onClick) {
-        marker.on('click', (e) => {
-          L.DomEvent.stopPropagation(e);
-          onClick(item, e.latlng);
-        });
-      }
-      if (showLabel || hoverLabel) {
-        marker.bindTooltip(labelText, {
-          permanent: showLabel,
-          direction: 'top',
-          offset: [0, -8],
-          className: 'geo-map-tooltip' + (opts.highlight ? ' is-highlight' : '')
-        });
-      }
-      return primaryLayer || marker;
+        if (!primaryLayer || off === 0) primaryLayer = marker;
+      });
+      return primaryLayer;
     },
 
     _orderShapesForDraw(items) {
@@ -528,6 +457,7 @@
         const isSel = it.id === selectedId;
         this.drawItemShape(this.poolGroup, it, {
           color: getColor ? getColor(it) : null,
+          atlasMode: !!opts.atlasMode,
           subtle: !isSel,
           highlight: isSel,
           showLabel: showLabels || isSel,
@@ -565,15 +495,17 @@
     drawAttemptPin(lat, lng, missNum) {
       if (!this.map || !this.attemptsGroup || typeof global.L === 'undefined') return;
       const L = global.L;
-      return L.marker([lat, lng], {
-        interactive: false,
-        icon: L.divIcon({
-          className: 'geo-miss-pin',
-          html: `<div>✕<span>${missNum}</span></div>`,
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
-        })
-      }).addTo(this.attemptsGroup);
+      const gm = GeoAtlas.GeoMath;
+      const nLng = gm.normalizeLng(lng);
+      let first = null;
+      gm.getWrapOffsets(nLng, nLng).forEach((off) => {
+        const m = L.marker([lat, nLng + off], {
+          interactive: false,
+          icon: L.divIcon({ className: 'geo-miss-pin', html: `<div>✕<span>${missNum}</span></div>`, iconSize: [24, 24], iconAnchor: [12, 12] })
+        }).addTo(this.attemptsGroup);
+        if (!first || off === 0) first = m;
+      });
+      return first;
     },
 
     setViewChangeHandler(fn) {
@@ -585,33 +517,33 @@
 
     findNearestAtlasItem(lat, lng, items, maxPx = 38) {
       if (!this.map || !Array.isArray(items) || !items.length) return null;
-      const tapPt = this.map.latLngToContainerPoint([lat, lng]);
-      let bestItem = null;
-      let bestDist = maxPx;
-      let bestAreaItem = null;
-      let bestArea = Infinity;
+      const gm = GeoAtlas.GeoMath;
+      const refLng = this.map.getCenter ? this.map.getCenter().lng : 0;
+      const tapPt = this.map.latLngToContainerPoint([lat, gm.wrapLngNear(lng, refLng)]);
+      let bestItem = null, bestDist = maxPx, bestAreaItem = null, bestArea = Infinity;
       const checkPt = (la, ln, it) => {
-        const pt = this.map.latLngToContainerPoint([la, ln]);
+        const pt = this.map.latLngToContainerPoint([la, gm.wrapLngNear(ln, refLng)]);
         const d = Math.hypot(pt.x - tapPt.x, pt.y - tapPt.y);
         if (d < bestDist) { bestDist = d; bestItem = it; }
       };
       items.forEach((it) => {
-        if (GeoAtlas.GeoMath.isOralTheoryItem(it)) return;
-        const nb = GeoAtlas.GeoMath.normalizeBounds(it.bounds);
-        if (nb && lat >= nb[0][0] && lat <= nb[1][0] && lng >= nb[0][1] && lng <= nb[1][1]) {
-          const area = Math.abs((nb[1][0] - nb[0][0]) * (nb[1][1] - nb[0][1]));
-          if (area < bestArea) { bestArea = area; bestAreaItem = it; }
+        if (gm.isOralTheoryItem(it)) return;
+        const nb = gm.normalizeBounds(it.bounds);
+        if (nb && lat >= nb[0][0] && lat <= nb[1][0]) {
+          const adjLng = nb[0][1] + gm.shortestLngDelta(nb[0][1], lng);
+          if ((adjLng >= nb[0][1] && adjLng <= nb[1][1]) || (adjLng < nb[0][1] && adjLng + 360 <= nb[1][1])) {
+            const area = Math.abs((nb[1][0] - nb[0][0]) * (nb[1][1] - nb[0][1]));
+            if (area < bestArea) { bestArea = area; bestAreaItem = it; }
+          }
         }
-        if (it.geometryType === 'polyline' && Array.isArray(it.coords)) {
-          for (let i = 0; i < it.coords.length; i++) {
-            const p = it.coords[i];
-            if (Array.isArray(p)) checkPt(p[0], GeoAtlas.GeoMath.normalizeLng(p[1]), it);
-            if (i + 1 < it.coords.length && Array.isArray(it.coords[i + 1])) {
-              checkPt((p[0] + it.coords[i + 1][0]) / 2, GeoAtlas.GeoMath.normalizeLng((p[1] + it.coords[i + 1][1]) / 2), it);
-            }
+        if (it.geometryType === 'polyline' && Array.isArray(it.coords) && it.coords.length >= 2) {
+          const uc = gm.unwrapAntimeridianCoords(it.coords);
+          for (let i = 0; i < uc.length; i++) {
+            checkPt(uc[i][0], uc[i][1], it);
+            if (i + 1 < uc.length) checkPt((uc[i][0] + uc[i + 1][0]) / 2, (uc[i][1] + uc[i + 1][1]) / 2, it);
           }
         } else if (!nb || it.geometryType === 'point') {
-          const c = GeoAtlas.GeoMath.getItemCenter(it);
+          const c = gm.getItemCenter(it);
           checkPt(c.lat, c.lng, it);
         }
       });
@@ -621,28 +553,23 @@
     drawAtlasItems(items, showLabels, selectedId, onClickItem) {
       if (!this.atlasGroup) return;
       this.atlasGroup.clearLayers();
+      const gm = GeoAtlas.GeoMath;
       const zoom = this.map ? this.map.getZoom() : 2.5;
+      const refLng = this.map && this.map.getCenter ? this.map.getCenter().lng : 0;
       const viewBounds = this.map && showLabels && items.length > 80 && zoom >= 4 ? this.map.getBounds().pad(0.18) : null;
       let labelBudget = 70;
       this._orderShapesForDraw(items).forEach((it) => {
-        if (GeoAtlas.GeoMath.isOralTheoryItem(it)) return;
+        if (gm.isOralTheoryItem(it)) return;
         const isSel = it.id === selectedId;
         let showLbl = isSel;
         if (showLabels && !showLbl) {
           if (items.length <= 80) showLbl = true;
           else if (viewBounds && labelBudget > 0) {
-            const c = GeoAtlas.GeoMath.getItemCenter(it);
-            if (viewBounds.contains([c.lat, c.lng])) { showLbl = true; labelBudget -= 1; }
+            const c = gm.getItemCenter(it);
+            if (viewBounds.contains([c.lat, gm.wrapLngNear(c.lng, refLng)])) { showLbl = true; labelBudget -= 1; }
           }
         }
-        this.drawItemShape(this.atlasGroup, it, {
-          color: it.exploreColor || null,
-          atlasMode: true,
-          highlight: isSel,
-          showLabel: showLbl,
-          hoverLabel: !showLbl,
-          onClick: onClickItem
-        });
+        this.drawItemShape(this.atlasGroup, it, { color: it.exploreColor || null, atlasMode: true, highlight: isSel, showLabel: showLbl, hoverLabel: !showLbl, onClick: onClickItem });
       });
     },
 

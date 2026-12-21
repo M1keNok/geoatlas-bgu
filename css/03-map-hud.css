@@ -24,16 +24,16 @@
 /* Trainer Top HUD */
 .trainer-hud {
   position: fixed;
-  top: calc(12px + var(--safe-top));
-  left: calc(12px + var(--safe-left));
-  right: calc(12px + var(--safe-right));
+  top: calc(8px + var(--safe-top));
+  left: calc(10px + var(--safe-left));
+  right: calc(10px + var(--safe-right));
   max-width: 780px;
   margin: 0 auto;
   z-index: 30;
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .hud-card {
@@ -43,45 +43,50 @@
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  padding: 12px 15px;
+  padding: 9px 12px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 6px;
 }
 
 .hud-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .hud-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
+.hud-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hud-title-block {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .hud-target-name {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
+  line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--text-main);
 }
 
 .hud-sub-prompt {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-secondary);
-}
-
-.hud-bottom-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .miss-dots {
@@ -109,7 +114,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
 }
 
 .btn-hud-explore {
@@ -165,12 +171,12 @@
 .compass-banner {
   pointer-events: auto;
   align-self: center;
-  padding: 8px 16px;
+  padding: 6px 13px;
   border-radius: var(--radius-pill);
   background: rgba(22, 22, 26, 0.94);
   border: 1px solid rgba(245, 158, 11, 0.42);
   color: #fde68a;
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
   box-shadow: var(--shadow-card);
 }
@@ -203,11 +209,11 @@
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  padding: 14px 16px;
+  padding: 8px 10px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .explore-head {
@@ -250,8 +256,8 @@
 .explore-search-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 .explore-search-input {
@@ -286,8 +292,10 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 6px;
   padding: 2px 0;
 }
 
@@ -296,13 +304,13 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  min-height: 38px;
-  padding: 0 12px;
+  min-height: 32px;
+  padding: 0 10px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
@@ -417,7 +425,7 @@
 }
 
 body.is-explore-open .map-controls { top: calc(10px + var(--safe-top)); bottom: auto; }
-body.is-atlas-open .map-layer-pills { display: none; }
+body.is-atlas-open .map-layer-pills, body.is-explore-open .map-layer-pills { display: none; }
 body.is-atlas-insp-open .map-controls { bottom: calc(84px + var(--safe-bottom)); top: auto; }
 
 .map-layer-pills {
@@ -431,21 +439,21 @@ body.is-atlas-insp-open .map-controls { bottom: calc(84px + var(--safe-bottom));
 }
 
 .map-layer-pills .seg-btn {
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  min-height: 30px;
 }
 
 .map-zoom-stack {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .map-ctrl-btn {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 9px;
   background: var(--bg-glass);
   backdrop-filter: blur(12px);
@@ -523,118 +531,29 @@ body.is-atlas-insp-open .map-controls { bottom: calc(84px + var(--safe-bottom));
 }
 
 @media (max-width: 640px) {
-  .trainer-hud {
-    top: calc(6px + var(--safe-top));
-    left: 6px;
-    right: 6px;
-    gap: 5px;
-  }
-  .hud-card {
-    padding: 8px 10px;
-    gap: 5px;
-    border-radius: var(--radius-md);
-  }
-  .hud-top-row {
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .hud-meta {
-    gap: 5px;
-  }
-  #hudModeBadge,
-  .hud-sub-prompt {
-    display: none;
-  }
-  .hud-target-name {
-    font-size: 15.5px;
-    line-height: 1.25;
-  }
-  .hud-bottom-row {
-    gap: 6px;
-  }
-  .hud-actions {
-    gap: 8px;
-  }
-  .hud-bottom-row .hud-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .hud-actions .btn-sm {
-    min-height: 44px;
-    padding: 0 10px;
-    font-size: 12.5px;
-  }
-  .hud-bottom-row .hud-actions .btn-sm {
-    flex: 1 1 auto;
-  }
-  .trainer-bottom-nav {
-    bottom: calc(8px + var(--safe-bottom));
-    left: calc(8px + var(--safe-left));
-    gap: 8px;
-  }
-  .compass-banner {
-    font-size: 12.5px;
-    padding: 7px 12px;
-    text-align: center;
-  }
-  .btn-hud-search {
-    width: 44px;
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .map-ctrl-btn {
-    width: 44px;
-    height: 44px;
-    font-size: 17px;
-  }
-  .map-layer-pills .seg-btn {
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 12px;
-  }
-  .explore-bar {
-    bottom: calc(8px + var(--safe-bottom));
-    left: 8px;
-    right: 8px;
-    padding: 12px;
-    gap: 10px;
-    max-height: none;
-  }
-  .explore-head {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-  .explore-title-wrap {
-    flex: 0 0 auto;
-  }
-  .explore-actions {
-    width: 100%;
-  }
-  .explore-action-btn {
-    flex: 1;
-    min-height: 44px;
-    font-size: 14px;
-  }
-  .explore-zones-btn {
-    flex: 1 1 160px;
-  }
-  #exploreSubtitle {
-    display: none;
-  }
-  .atlas-hud {
-    top: calc(6px + var(--safe-top));
-    left: 6px;
-    right: 6px;
-  }
-  .atlas-select {
-    min-height: 38px;
-    font-size: 16px;
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: 100%;
-  }
+  .trainer-hud { top: calc(6px + var(--safe-top)); left: 6px; right: 6px; gap: 5px; }
+  .hud-card { padding: 7px 10px; gap: 5px; border-radius: var(--radius-md); }
+  .hud-top-row { gap: 6px; flex-wrap: nowrap; }
+  .hud-meta { gap: 4px; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+  .hud-meta .badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .miss-dots { flex-shrink: 0; gap: 4px; }
+  #hudModeBadge, .hud-sub-prompt { display: none; }
+  .hud-target-name { font-size: 15.5px; line-height: 1.22; }
+  .hud-main-row { flex-direction: column; align-items: stretch; gap: 6px; }
+  .hud-actions { width: 100%; gap: 6px; justify-content: space-between; }
+  .hud-actions .btn-sm { flex: 1 1 0; min-height: 36px; padding: 0 8px; font-size: 12.5px; }
+  .trainer-bottom-nav { bottom: calc(8px + var(--safe-bottom)); left: calc(8px + var(--safe-left)); gap: 6px; }
+  #btnExitTrainer { min-height: 38px; padding: 0 10px; }
+  .compass-banner { font-size: 12px; padding: 6px 12px; text-align: center; }
+  .btn-hud-search { width: 38px; min-width: 38px; min-height: 38px; }
+  .map-ctrl-btn { width: 38px; height: 38px; font-size: 16px; }
+  .map-layer-pills .seg-btn { min-height: 36px; padding: 0 9px; font-size: 11.5px; }
+  .explore-bar { bottom: calc(8px + var(--safe-bottom)); left: 8px; right: 8px; padding: 8px 10px; gap: 6px; max-height: none; }
+  #exploreSubtitle { display: none; }
+  .atlas-hud { top: calc(6px + var(--safe-top)); left: 6px; right: 6px; }
+  .atlas-select { min-height: 38px; font-size: 16px; flex: 1 1 auto; min-width: 0; max-width: 100%; }
 }
+@media (max-width: 420px) { .nav-exit-text { display: none; } }
 
 @media (max-height: 500px) and (orientation: landscape) {
   .trainer-hud {

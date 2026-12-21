@@ -105,9 +105,10 @@
     const kmPerDegLat = 111.32;
     const kmPerDegLng = 111.32 * cosLat;
 
-    const ax = shortestLngDelta(pLng, aLng) * kmPerDegLng;
+    const dPA = shortestLngDelta(pLng, aLng);
+    const ax = dPA * kmPerDegLng;
     const ay = (aLat - pLat) * kmPerDegLat;
-    const bx = shortestLngDelta(pLng, bLng) * kmPerDegLng;
+    const bx = (dPA + shortestLngDelta(aLng, bLng)) * kmPerDegLng;
     const by = (bLat - pLat) * kmPerDegLat;
 
     const dx = bx - ax;
@@ -421,11 +422,164 @@
     });
   }
 
+  function getShortTraits(item) {
+    if (!item) return '';
+    const metrics = (item.ankiCard && Array.isArray(item.ankiCard.backMetrics)) ? item.ankiCard.backMetrics : [];
+    const metric = (needle) => {
+      const m = metrics.find((x) => x && x.label && x.label.toLowerCase().includes(needle));
+      return m && m.value ? String(m.value).trim() : '';
+    };
+    const zoneLabel = (id) => {
+      const zones = Array.isArray(global.GEO_OROGENY_ZONES) ? global.GEO_OROGENY_ZONES : [];
+      const z = zones.find((x) => x.id === id);
+      return z ? z.label : '';
+    };
+    const cat = item.category || '';
+    const hStr = item.heightM ? (String(item.heightM).includes('м') ? String(item.heightM) : `${item.heightM} м`) : '';
+    let parts;
+    switch (cat) {
+      case 'mountains':
+        parts = [zoneLabel(item.orogeny) || metric('складчатость').split(' ')[0], hStr];
+        break;
+      case 'volcanoes':
+        parts = [hStr || metric('высота'), metric('вулканический пояс').split(' (')[0]];
+        break;
+      case 'plains':
+        parts = [metric('отметка ниже'), item.region || item.continent];
+        break;
+      case 'rivers':
+        parts = [metric('длина'), item.continent || item.region];
+        break;
+      case 'lakes':
+        parts = [metric('генезис').split(' (')[0], metric('максимальная глубина')];
+        break;
+      case 'waterfalls':
+        parts = [metric('высота падения'), item.continent || item.region];
+        break;
+      case 'currents':
+        parts = [metric('температурная').replace(/^[А-ЯЁ]+\s*\(([^)]+)\)/, '$1'), metric('океан')];
+        break;
+      case 'seas':
+        parts = [metric('наибольшая глубина'), metric('океанический бассейн')];
+        break;
+      case 'trenches':
+        parts = [metric('наибольшая глубина'), metric('океан')];
+        break;
+      case 'straits':
+        parts = [metric('длина'), metric('наименьшая ширина') ? `шир. ${metric('наименьшая ширина')}` : metric('бассейн')];
+        break;
+      case 'gulfs':
+        parts = [metric('океанический бассейн'), item.region || item.continent];
+        break;
+      case 'desert':
+        parts = [metric('термический пояс'), metric('площадь').replace(/\s*тыс\.\s*км²\s*тыс\.\s*км²/i, ' тыс. км²')];
+        break;
+      case 'continent_peak':
+      case 'continent_depr':
+        parts = [metric('абсолютная'), metric('вершина') || metric('впадина')];
+        break;
+      case 'continental_island':
+      case 'volcanic_island':
+      case 'coral_island':
+        parts = [metric('происхождение'), item.region || item.continent];
+        break;
+      case 'extreme_point':
+        parts = [metric('категория').replace(/^Крайняя точка\s*\(([^)]+)\)/, '$1'), item.region || item.continent];
+        break;
+      default:
+        parts = [item.region || item.continent || item.categoryLabel];
+    }
+    const seen = new Set();
+    const out = [];
+    for (const raw of parts) {
+      const s = String(raw || '').trim();
+      if (!s || seen.has(s.toLowerCase())) continue;
+      seen.add(s.toLowerCase());
+      out.push(s);
+      if (out.length >= 2) break;
+    }
+    return out.join(' · ');
+  }
+
+  function smoothPolylineCoords(coords, subdivisions = 4) {
+    if (!Array.isArray(coords) || coords.length < 2) return Array.isArray(coords) ? coords.slice() : [];
+    if (coords.length === 2) {
+      const a = coords[0];
+      const b = coords[1];
+      return [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b];
+    }
+    const out = [];
+    const n = coords.length;
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = coords[Math.max(0, i - 1)];
+      const p1 = coords[i];
+      const p2 = coords[i + 1];
+      const p3 = coords[Math.min(n - 1, i + 2)];
+      for (let s = 0; s < subdivisions; s++) {
+        const t = s / subdivisions;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const lat = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+        const lng = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+        out.push([lat, lng]);
+      }
+    }
+    out.push([coords[n - 1][0], coords[n - 1][1]]);
+    return out;
+  }
+
+  function splitPolylineThirds(coords) {
+    if (!Array.isArray(coords) || coords.length < 3) return [coords || [], [], []];
+    const n = coords.length - 1;
+    const i1 = Math.max(1, Math.floor(n * 0.36));
+    const i2 = Math.max(1, Math.floor(n * 0.33));
+    const i3 = Math.max(i2 + 1, Math.floor(n * 0.68));
+    const i4 = Math.max(i2, Math.floor(n * 0.66));
+    return [coords.slice(0, i1 + 1), coords.slice(i2, i3 + 1), coords.slice(i4)];
+  }
+
+  function wrapLngNear(lng, refLng) {
+    return refLng + shortestLngDelta(refLng, lng);
+  }
+
+  function shiftCoordsLng(coords, off) {
+    return off ? coords.map((p) => [p[0], p[1] + off]) : coords;
+  }
+
+  function shiftBoundsLng(nb, off) {
+    return off ? [[nb[0][0], nb[0][1] + off], [nb[1][0], nb[1][1] + off]] : nb;
+  }
+
+  function getWrapOffsets(minLng, maxLng) {
+    return [-360, 0, 360].filter((off) => maxLng + off >= -380 && minLng + off <= 380);
+  }
+
+  function shiftGeoJsonLng(geo, off) {
+    if (!off || !geo) return geo;
+    const shiftRing = (ring) => ring.map((c) => [c[0] + off, c[1]]);
+    const shiftGeom = (g) => {
+      if (!g) return g;
+      if (g.type === 'Polygon') return { ...g, coordinates: g.coordinates.map(shiftRing) };
+      if (g.type === 'MultiPolygon') return { ...g, coordinates: g.coordinates.map((p) => p.map(shiftRing)) };
+      return g;
+    };
+    if (geo.type === 'FeatureCollection') return { ...geo, features: geo.features.map((f) => ({ ...f, geometry: shiftGeom(f.geometry) })) };
+    if (geo.type === 'Feature') return { ...geo, geometry: shiftGeom(geo.geometry) };
+    return shiftGeom(geo);
+  }
+
   GeoAtlas.GeoMath = {
     normalizeLng,
     shortestLngDelta,
+    wrapLngNear,
+    shiftCoordsLng,
+    shiftBoundsLng,
+    getWrapOffsets,
+    shiftGeoJsonLng,
     normalizeBounds,
     unwrapAntimeridianCoords,
+    smoothPolylineCoords,
+    splitPolylineThirds,
     isOralTheoryItem,
     calcDistanceKm,
     calcPolylineDistanceKm,
@@ -436,6 +590,7 @@
     checkSpatialHit,
     getItemCenter,
     getMacroregion,
+    getShortTraits,
     MACROREGION_LABELS,
     sortItemsBasicToNiche,
     sortItemsSpatially: sortItemsBasicToNiche

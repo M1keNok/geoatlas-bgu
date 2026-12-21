@@ -9,10 +9,10 @@
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="vendor/leaflet.css" />
-  <link rel="stylesheet" href="css/01-tokens-daisy.css?v=10.19" />
-  <link rel="stylesheet" href="css/02-kokonut-hub.css?v=10.19" />
-  <link rel="stylesheet" href="css/03-map-hud.css?v=10.19" />
-  <link rel="stylesheet" href="css/04-flipcard-modals.css?v=10.19" />
+  <link rel="stylesheet" href="css/01-tokens-daisy.css?v=10.22" />
+  <link rel="stylesheet" href="css/02-kokonut-hub.css?v=10.22" />
+  <link rel="stylesheet" href="css/03-map-hud.css?v=10.22" />
+  <link rel="stylesheet" href="css/04-flipcard-modals.css?v=10.22" />
 </head>
 <body>
 
@@ -66,14 +66,16 @@
             <span id="hudProgressBadge" class="badge">1 / 10</span>
             <span id="hudCategoryBadge" class="badge badge-type-prominent">Тип объекта</span>
           </div>
-        </div>
-        <div id="hudTargetName" class="hud-target-name">Название объекта</div>
-        <div id="hudSubPrompt" class="hud-sub-prompt">Найдите и нажмите на объект на карте</div>
-        <div class="hud-bottom-row">
           <div class="miss-dots" id="hudMissDots">
             <span class="miss-dot"></span>
             <span class="miss-dot"></span>
             <span class="miss-dot"></span>
+          </div>
+        </div>
+        <div class="hud-main-row">
+          <div class="hud-title-block">
+            <div id="hudTargetName" class="hud-target-name">Название объекта</div>
+            <div id="hudSubPrompt" class="hud-sub-prompt">Найдите и нажмите на объект на карте</div>
           </div>
           <div class="hud-actions">
             <button id="btnMarkMastered" class="btn btn-sm btn-hud-mastered" type="button" title="Отметить как выученное (больше не показывать) (M)">✓ Выучено</button>
@@ -82,7 +84,7 @@
         </div>
       </div>
       <div id="trainerBottomNav" class="trainer-bottom-nav">
-        <button id="btnExitTrainer" class="btn btn-sm" type="button">← В меню</button>
+        <button id="btnExitTrainer" class="btn btn-sm" type="button" aria-label="Вернуться в меню">←<span class="nav-exit-text"> В меню</span></button>
         <button id="btnReopenExplore" class="btn btn-sm btn-hud-explore btn-hud-search" type="button" title="Список объектов и поиск" aria-label="Список объектов и поиск">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </button>
@@ -93,20 +95,23 @@
     <!-- Module / Theme Overview & Search Bar -->
     <div id="exploreBar" class="explore-bar hidden">
       <div class="explore-head">
+        <button id="btnExploreExit" class="btn btn-sm explore-exit-btn" type="button" aria-label="Вернуться в меню">←<span class="explore-exit-text"> В меню</span></button>
         <div class="explore-title-wrap">
           <strong id="exploreTitle">Обзор раздела</strong>
           <div id="exploreSubtitle" class="hub-subtitle">Нажмите на объект на карте или воспользуйтесь поиском.</div>
         </div>
-        <div class="hud-actions explore-actions">
-          <button id="btnExploreExit" class="btn explore-action-btn" type="button">← В меню</button>
-          <button id="btnExploreStartRecall" class="btn btn-primary btn-shine explore-action-btn" type="button">К проверке →</button>
-        </div>
+        <button id="btnExploreStartRecall" class="btn btn-sm btn-primary btn-shine explore-action-btn" type="button">К проверке →</button>
       </div>
       <div class="explore-search-row">
-        <input id="exploreSearchInput" class="explore-search-input" type="search" placeholder="Поиск по названию, региону, эпохе..." aria-label="Поиск объектов в разделе" />
-        <button id="btnExploreZonesToggle" class="btn explore-zones-btn hidden" type="button" aria-pressed="false">🗺 Зоны на карте</button>
+        <div class="explore-search-wrap">
+          <input id="exploreSearchInput" class="explore-search-input" type="search" placeholder="Поиск по разделу..." aria-label="Поиск объектов в разделе" autocomplete="off" />
+          <button id="btnExploreClearSearch" class="atlas-clear-btn hidden" type="button" aria-label="Очистить поиск">✕</button>
+        </div>
+        <button id="btnExploreHideKb" class="btn btn-sm atlas-kb-btn hidden" type="button" aria-label="Скрыть клавиатуру">Готово</button>
+        <button id="btnExploreZonesToggle" class="btn btn-sm explore-zones-btn hidden" type="button" aria-pressed="false">🗺 Зоны</button>
       </div>
       <div id="exploreOrogenyBar" class="explore-orogeny-bar hidden"></div>
+      <div id="exploreResultsList" class="explore-results-list hidden" role="region" aria-label="Результаты поиска в разделе"></div>
       <div id="exploreInfoStrip" class="explore-info-strip hidden"></div>
     </div>
 
@@ -331,18 +336,18 @@
   <script src="vendor/world_vector.js"></script>
   <script src="desktop_boost.js"></script>
 
-  <script src="data/data_module1.js?v=10.19"></script>
-  <script src="data/data_module2.js?v=10.19"></script>
-  <script src="data/data_module3.js?v=10.19"></script>
-  <script src="data/data_module4.js?v=10.19"></script>
+  <script src="data/data_module1.js?v=10.22"></script>
+  <script src="data/data_module2.js?v=10.22"></script>
+  <script src="data/data_module3.js?v=10.22"></script>
+  <script src="data/data_module4.js?v=10.22"></script>
 
-  <script defer src="js/01-motion-audio.js?v=10.19"></script>
-  <script defer src="js/02-storage.js?v=10.19"></script>
-  <script defer src="js/03-geo-math.js?v=10.19"></script>
-  <script defer src="js/04-map-engine.js?v=10.19"></script>
-  <script defer src="js/05-learning-engine.js?v=10.19"></script>
-  <script defer src="js/06-ui-hub.js?v=10.19"></script>
-  <script defer src="js/07-ui-trainer.js?v=10.19"></script>
-  <script defer src="js/08-ui-atlas-cheatsheet.js?v=10.19"></script>
+  <script defer src="js/01-motion-audio.js?v=10.22"></script>
+  <script defer src="js/02-storage.js?v=10.22"></script>
+  <script defer src="js/03-geo-math.js?v=10.22"></script>
+  <script defer src="js/04-map-engine.js?v=10.22"></script>
+  <script defer src="js/05-learning-engine.js?v=10.22"></script>
+  <script defer src="js/06-ui-hub.js?v=10.22"></script>
+  <script defer src="js/07-ui-trainer.js?v=10.22"></script>
+  <script defer src="js/08-ui-atlas-cheatsheet.js?v=10.22"></script>
 </body>
 </html>

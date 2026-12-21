@@ -556,3 +556,40 @@
   }
   .atlas-inspector.is-expanded .atlas-insp-full-head .btn-sm { min-height: 42px; }
 }
+
+/* Inline Key Traits & Compact Explore Mode */
+.atlas-inline-trait { font-weight: 500; font-size: 12.5px; color: var(--text-muted); }
+.explore-search-wrap { position: relative; flex: 1 1 auto; min-width: 0; }
+.explore-search-wrap .explore-search-input { width: 100%; padding: 0 34px 0 12px; min-height: 38px; }
+.explore-results-list {
+  max-height: 26dvh; overflow-y: auto; border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm); background: var(--bg-app);
+}
+.explore-info-strip {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 6px 10px; cursor: pointer;
+}
+.explore-info-text {
+  flex: 1 1 auto; min-width: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; font-size: 13.5px;
+}
+.explore-desc-btn { flex: 0 0 auto; min-height: 32px; padding: 0 10px; font-size: 12.5px; }
+
+@media (max-width: 640px) {
+  .explore-exit-text { display: none; }
+  .explore-bar { bottom: calc(8px + var(--safe-bottom)); left: 8px; right: 8px; padding: 8px 10px; gap: 6px; }
+  .explore-head { flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 6px; }
+  .explore-title-wrap strong { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .explore-exit-btn { min-width: 36px; min-height: 36px; padding: 0 10px; flex: 0 0 auto; }
+  .explore-action-btn { flex: 0 0 auto; min-height: 36px; padding: 0 10px; font-size: 12.5px; }
+  .explore-search-input { min-height: 40px; font-size: 16px; }
+  .explore-bar.is-search-focused .explore-zones-btn { display: none; }
+  .explore-zones-btn { flex: 0 0 auto; min-height: 38px; padding: 0 10px; font-size: 12.5px; }
+  .flip-overlay { padding-top: calc(56px + var(--safe-top)); }
+  .flip-face { padding: 16px; gap: 10px; max-height: calc(100dvh - 76px - var(--safe-top) - var(--safe-bottom)); overflow-y: auto; }
+}
+
+/* River Flow Shimmer (only on highlighted/selected river) */
+@keyframes geoRiverFlow { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
+.geo-river-flow { animation: geoRiverFlow 1.2s linear infinite; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .geo-river-flow { animation: none; } }
